@@ -1,4 +1,4 @@
-// sync_primitives.go
+// sync_primitives.go - SOLUTION
 // Learn synchronization primitives: Mutex, RWMutex, Once, Cond
 
 package main
@@ -9,21 +9,27 @@ import (
 	"time"
 )
 
-// TODO: Shared counter with mutex protection
+// Shared counter with mutex protection
 type SafeCounter struct {
 	mu    sync.Mutex
 	value int
 }
 
 func (c *SafeCounter) Increment() {
-	// TODO: Lock, increment, unlock
+	// Lock, increment, unlock
+	c.mu.Lock()
+	c.value++
+	c.mu.Unlock()
 }
 
 func (c *SafeCounter) Value() int {
-	// TODO: Lock, read value, unlock, return
+	// Lock, read value, unlock, return
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.value
 }
 
-// TODO: Cache with RWMutex
+// Cache with RWMutex
 type Cache struct {
 	mu   sync.RWMutex
 	data map[string]string
@@ -34,14 +40,21 @@ func NewCache() *Cache {
 }
 
 func (c *Cache) Get(key string) (string, bool) {
-	// TODO: Use RLock for reading
+	// Use RLock for reading
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	value, ok := c.data[key]
+	return value, ok
 }
 
 func (c *Cache) Set(key, value string) {
-	// TODO: Use Lock for writing
+	// Use Lock for writing
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.data[key] = value
 }
 
-// TODO: Expensive initialization with sync.Once
+// Expensive initialization with sync.Once
 var (
 	instance *ExpensiveResource
 	once     sync.Once
@@ -52,7 +65,8 @@ type ExpensiveResource struct {
 }
 
 func GetInstance() *ExpensiveResource {
-	// TODO: Use once.Do to initialize instance only once
+	// Use once.Do to initialize instance only once
+	once.Do(createInstance)
 	return instance
 }
 
@@ -64,14 +78,14 @@ func createInstance() {
 
 func main() {
 	fmt.Println("=== Mutex Example ===")
-	
+
 	counter := &SafeCounter{}
 	var wg sync.WaitGroup
-	
-	// TODO: Start multiple goroutines incrementing counter
+
+	// Start multiple goroutines incrementing counter
 	numGoroutines := 10
 	incrementsPerGoroutine := 100
-	
+
 	wg.Add(numGoroutines)
 	for i := 0; i < numGoroutines; i++ {
 		go func() {
@@ -81,22 +95,22 @@ func main() {
 			}
 		}()
 	}
-	
+
 	wg.Wait()
 	expected := numGoroutines * incrementsPerGoroutine
 	actual := counter.Value()
-	fmt.Printf("Expected: %d, Actual: %d\\n", expected, actual)
-	
-	fmt.Println("\\n=== RWMutex Example ===")
-	
+	fmt.Printf("Expected: %d, Actual: %d\n", expected, actual)
+
+	fmt.Println("\n=== RWMutex Example ===")
+
 	cache := NewCache()
-	
-	// TODO: Start readers and writers
+
+	// Start readers and writers
 	numReaders := 5
 	numWriters := 2
-	
+
 	wg.Add(numReaders + numWriters)
-	
+
 	// Start writers
 	for i := 0; i < numWriters; i++ {
 		go func(id int) {
@@ -105,12 +119,12 @@ func main() {
 				key := fmt.Sprintf("key%d_%d", id, j)
 				value := fmt.Sprintf("value%d_%d", id, j)
 				cache.Set(key, value)
-				fmt.Printf("Writer %d: Set %s = %s\\n", id, key, value)
+				fmt.Printf("Writer %d: Set %s = %s\n", id, key, value)
 				time.Sleep(50 * time.Millisecond)
 			}
 		}(i)
 	}
-	
+
 	// Start readers
 	for i := 0; i < numReaders; i++ {
 		go func(id int) {
@@ -118,30 +132,30 @@ func main() {
 			for j := 0; j < 5; j++ {
 				key := fmt.Sprintf("key%d_0", id%numWriters)
 				if value, ok := cache.Get(key); ok {
-					fmt.Printf("Reader %d: Got %s = %s\\n", id, key, value)
+					fmt.Printf("Reader %d: Got %s = %s\n", id, key, value)
 				} else {
-					fmt.Printf("Reader %d: Key %s not found\\n", id, key)
+					fmt.Printf("Reader %d: Key %s not found\n", id, key)
 				}
 				time.Sleep(20 * time.Millisecond)
 			}
 		}(i)
 	}
-	
+
 	wg.Wait()
-	
-	fmt.Println("\\n=== sync.Once Example ===")
-	
-	// TODO: Multiple goroutines trying to get instance
+
+	fmt.Println("\n=== sync.Once Example ===")
+
+	// Multiple goroutines trying to get instance
 	numGetters := 5
 	wg.Add(numGetters)
-	
+
 	for i := 0; i < numGetters; i++ {
 		go func(id int) {
 			defer wg.Done()
 			instance := GetInstance()
-			fmt.Printf("Goroutine %d got instance: %s\\n", id, instance.data)
+			fmt.Printf("Goroutine %d got instance: %s\n", id, instance.data)
 		}(i)
 	}
-	
+
 	wg.Wait()
 }

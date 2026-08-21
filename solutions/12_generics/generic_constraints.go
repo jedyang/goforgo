@@ -29,9 +29,10 @@ type Stringer interface {
 	String() string
 }
 
-// Combined constraint example
+// Combined constraint example: union + interface method
 type StringLike interface {
-	~string | fmt.Stringer
+	~string | ~[]byte
+	String() string
 }
 
 // Generic functions with custom constraints
@@ -98,7 +99,7 @@ func (s *NumericStack[T]) Pop() (T, bool) {
 		var zero T
 		return zero, false
 	}
-	
+
 	index := len(s.items) - 1
 	item := s.items[index]
 	s.items = s.items[:index]
@@ -134,7 +135,7 @@ func (om *OrderedMap[K, V]) Set(key K, value V) {
 		insertIndex := sort.Search(len(om.keys), func(i int) bool {
 			return om.keys[i] >= key
 		})
-		
+
 		// Insert key at correct position
 		om.keys = append(om.keys, key)
 		copy(om.keys[insertIndex+1:], om.keys[insertIndex:])
@@ -214,7 +215,7 @@ func (b *Buffer[T]) Read() (T, error) {
 		var zero T
 		return zero, fmt.Errorf("end of buffer")
 	}
-	
+
 	item := b.data[b.pos]
 	b.pos++
 	return item, nil
@@ -260,71 +261,71 @@ func (d Distance) String() string {
 
 func main() {
 	fmt.Println("=== Numeric Constraints ===")
-	
+
 	// Test Sum with different numeric types
 	intSlice := []int{1, 2, 3, 4, 5}
 	floatSlice := []float64{1.1, 2.2, 3.3, 4.4, 5.5}
-	
+
 	fmt.Printf("Sum of ints: %d\n", Sum(intSlice))
 	fmt.Printf("Sum of floats: %.2f\n", Sum(floatSlice))
-	
+
 	// Test with custom numeric type
 	temperatures := []Temperature{20.5, 25.0, 18.3, 22.7}
 	fmt.Printf("Sum of temperatures: %s\n", Sum(temperatures).String())
-	
+
 	fmt.Println("\n=== Ordered Constraints ===")
-	
+
 	// Test Min function
 	fmt.Printf("Min(10, 5): %d\n", Min(10, 5))
 	fmt.Printf("Min(3.14, 2.71): %.2f\n", Min(3.14, 2.71))
 	fmt.Printf("Min(\"banana\", \"apple\"): %s\n", Min("banana", "apple"))
-	
+
 	// Test Sort function
 	numbers := []int{64, 34, 25, 12, 22, 11, 90}
 	fmt.Printf("Before sort: %v\n", numbers)
 	Sort(numbers)
 	fmt.Printf("After sort: %v\n", numbers)
-	
+
 	words := []string{"zebra", "apple", "banana", "cherry"}
 	fmt.Printf("Before sort: %v\n", words)
 	Sort(words)
 	fmt.Printf("After sort: %v\n", words)
-	
+
 	fmt.Println("\n=== Stringer Constraints ===")
-	
+
 	// Test FormatSlice with types that implement String()
 	temps := []Temperature{20.5, 25.0, 18.3}
 	distances := []Distance{100, 250, 75}
-	
+
 	tempStrings := FormatSlice(temps)
 	distanceStrings := FormatSlice(distances)
-	
+
 	fmt.Printf("Temperature strings: %v\n", tempStrings)
 	fmt.Printf("Distance strings: %v\n", distanceStrings)
-	
+
 	fmt.Println("\n=== Generic Data Structures ===")
-	
+
 	// Test NumericStack
 	stack := &NumericStack[int]{}
-	
+
 	// Push some values
 	for _, val := range []int{10, 20, 30, 40} {
 		stack.Push(val)
 		fmt.Printf("Pushed %d, stack sum: %d\n", val, stack.Sum())
 	}
-	
+
 	// Pop values
 	for i := 0; i < 2; i++ {
 		if val, ok := stack.Pop(); ok {
 			fmt.Printf("Popped %d, stack sum: %d\n", val, stack.Sum())
 		}
 	}
-	
+
 	fmt.Println("\n=== Ordered Map ===")
-	
+
 	// Test OrderedMap
 	om := NewOrderedMap[string, int]()
-	
+
 	// Add items in random order
 	items := map[string]int{
 		"zebra":  26,
@@ -333,68 +334,68 @@ func main() {
 		"cherry": 3,
 		"date":   4,
 	}
-	
+
 	for key, value := range items {
 		om.Set(key, value)
 		fmt.Printf("Added %s: %d\n", key, value)
 	}
-	
+
 	fmt.Printf("Ordered keys: %v\n", om.Keys())
 	fmt.Printf("Ordered values: %v\n", om.Values())
-	
+
 	// Test retrieval
 	if value, ok := om.Get("banana"); ok {
 		fmt.Printf("Retrieved banana: %d\n", value)
 	}
-	
+
 	fmt.Println("\n=== Resettable Constraint ===")
-	
+
 	// Test Counter with Resettable interface
 	counter1 := &Counter[int]{step: 1}
 	counter2 := &Counter[float64]{step: 0.5}
-	
+
 	// Increment counters
 	for i := 0; i < 3; i++ {
 		counter1.Increment()
 		counter2.Increment()
 	}
-	
+
 	fmt.Printf("Counter1 value: %d\n", counter1.Value())
 	fmt.Printf("Counter2 value: %.1f\n", counter2.Value())
-	
+
 	// Reset using generic function
 	counters := []Resettable{counter1, counter2}
 	ResetAll(counters)
-	
-	fmt.Printf("After reset - Counter1: %d, Counter2: %.1f\n", 
+
+	fmt.Printf("After reset - Counter1: %d, Counter2: %.1f\n",
 		counter1.Value(), counter2.Value())
-	
+
 	fmt.Println("\n=== ReadWriter Interface ===")
-	
+
 	// Test Buffer with ReadWriter constraint
 	buffer := &Buffer[string]{}
-	
+
 	// Write some data
 	testData := []string{"hello", "world", "go", "generics"}
 	for _, data := range testData {
 		buffer.Write(data)
 	}
-	
+
 	fmt.Printf("Buffer data: %v\n", buffer.data)
-	
+
 	// Process using ReadWriter constraint
 	results := ProcessReadWriter(buffer)
 	fmt.Printf("Processed results: %v\n", results)
-	
+
 	fmt.Println("\n=== Type Inference ===")
-	
+
 	// Demonstrate type inference - Go can infer types
 	fmt.Printf("Inferred Min(42, 17): %d\n", Min(42, 17))
 	fmt.Printf("Inferred Sum: %d\n", Sum([]int{1, 2, 3}))
-	
+
 	// Explicit type specification when needed
 	var emptyInts []int
 	fmt.Printf("Sum of empty slice: %d\n", Sum[int](emptyInts))
-	
+
 	fmt.Println("Generic constraints examples completed")
 }

@@ -18,7 +18,7 @@ learning_objectives = [
 ]
 
 [validation]
-mode = "universal"
+mode = "run"
 timeout = "45s"
 
 [[validation.rules]]

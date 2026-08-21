@@ -1,4 +1,4 @@
-# Go Map 性能学习笔记
+# 7.3 Go Map 性能学习笔记
 
 ## 1. Map 预分配容量 — `make(map[K]V, capacity)`
 
