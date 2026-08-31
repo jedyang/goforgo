@@ -1,119 +1,98 @@
 // test_organization_test.go
-// Mistakes #82, #84, #85: Fix these tests!
+// Solution for Mistakes #82, #84, #85
 //
-// Problems to fix:
-// 1. Individual test functions that should be table-driven tests (Mistake #85)
-// 2. No subtests with t.Run for clear test naming (Mistake #84)
-// 3. Duplicate test logic that should be consolidated (Mistake #82)
-//
-// Refactor all tests below into three table-driven test functions:
-//   - TestCategorize (with subtests via t.Run)
-//   - TestFizzBuzz (with subtests via t.Run)
-//   - TestValidateEmail (with subtests via t.Run)
-//
-// Then delete the TestRefactorToTableDriven function at the bottom.
+// Fixed:
+// 1. Table-driven tests replace individual test functions (Mistake #85)
+// 2. Subtests with t.Run for clear naming and selective execution (Mistake #84)
+// 3. Consolidated duplicate logic into single test functions (Mistake #82)
 
 package main
 
 import "testing"
 
-// BUG #1: These are separate test functions testing the same function
-// with different inputs. They should be a single table-driven test.
+// FIXED: Single table-driven test replaces TestCategorizeChild, TestCategorizeTeenager,
+// TestCategorizeAdult, and TestCategorizeSenior.
+func TestCategorize(t *testing.T) {
+	tests := []struct {
+		name     string
+		age      int
+		expected string
+	}{
+		{"negative age", -1, "invalid"},
+		{"zero", 0, "child"},
+		{"child", 5, "child"},
+		{"child boundary", 12, "child"},
+		{"teenager lower", 13, "teenager"},
+		{"teenager", 15, "teenager"},
+		{"teenager boundary", 17, "teenager"},
+		{"adult lower", 18, "adult"},
+		{"adult", 30, "adult"},
+		{"adult boundary", 64, "adult"},
+		{"senior lower", 65, "senior"},
+		{"senior", 70, "senior"},
+		{"very old", 100, "senior"},
+	}
 
-func TestCategorizeChild(t *testing.T) {
-	result := Categorize(5)
-	if result != "child" {
-		t.Errorf("Categorize(5) = %q, want %q", result, "child")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := Categorize(tt.age)
+			if result != tt.expected {
+				t.Errorf("Categorize(%d) = %q, want %q", tt.age, result, tt.expected)
+			}
+		})
 	}
 }
 
-func TestCategorizeTeenager(t *testing.T) {
-	result := Categorize(15)
-	if result != "teenager" {
-		t.Errorf("Categorize(15) = %q, want %q", result, "teenager")
+// FIXED: Single table-driven test replaces four separate FizzBuzz test functions.
+func TestFizzBuzz(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    int
+		expected string
+	}{
+		{"fizz", 3, "Fizz"},
+		{"buzz", 5, "Buzz"},
+		{"fizzbuzz", 15, "FizzBuzz"},
+		{"number", 7, "7"},
+		{"fizz again", 9, "Fizz"},
+		{"buzz again", 10, "Buzz"},
+		{"fizzbuzz again", 30, "FizzBuzz"},
+		{"one", 1, "1"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := FizzBuzz(tt.input)
+			if result != tt.expected {
+				t.Errorf("FizzBuzz(%d) = %q, want %q", tt.input, result, tt.expected)
+			}
+		})
 	}
 }
 
-func TestCategorizeAdult(t *testing.T) {
-	result := Categorize(30)
-	if result != "adult" {
-		t.Errorf("Categorize(30) = %q, want %q", result, "adult")
+// FIXED: Single table-driven test replaces four separate ValidateEmail test functions.
+func TestValidateEmail(t *testing.T) {
+	tests := []struct {
+		name     string
+		email    string
+		expected bool
+	}{
+		{"valid email", "user@example.com", true},
+		{"empty string", "", false},
+		{"no at sign", "userexample.com", false},
+		{"no domain", "user@", false},
+		{"no dot in domain", "user@example", false},
+		{"domain too short", "user@ab", false},
+		{"at start", "@example.com", false},
+		{"valid with subdomain", "user@mail.example.com", true},
 	}
-}
 
-func TestCategorizeSenior(t *testing.T) {
-	result := Categorize(70)
-	if result != "senior" {
-		t.Errorf("Categorize(70) = %q, want %q", result, "senior")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := ValidateEmail(tt.email)
+			if result != tt.expected {
+				t.Errorf("ValidateEmail(%q) = %v, want %v", tt.email, result, tt.expected)
+			}
+		})
 	}
-}
-
-// BUG #2: FizzBuzz tests also have duplicated logic and no subtests.
-// Each case is copy-pasted with only the values changing.
-
-func TestFizzBuzzFizz(t *testing.T) {
-	result := FizzBuzz(3)
-	if result != "Fizz" {
-		t.Errorf("FizzBuzz(3) = %q, want %q", result, "Fizz")
-	}
-}
-
-func TestFizzBuzzBuzz(t *testing.T) {
-	result := FizzBuzz(5)
-	if result != "Buzz" {
-		t.Errorf("FizzBuzz(5) = %q, want %q", result, "Buzz")
-	}
-}
-
-func TestFizzBuzzFizzBuzz(t *testing.T) {
-	result := FizzBuzz(15)
-	if result != "FizzBuzz" {
-		t.Errorf("FizzBuzz(15) = %q, want %q", result, "FizzBuzz")
-	}
-}
-
-func TestFizzBuzzNumber(t *testing.T) {
-	result := FizzBuzz(7)
-	if result != "7" {
-		t.Errorf("FizzBuzz(7) = %q, want %q", result, "7")
-	}
-}
-
-// BUG #3: ValidateEmail tests should also be table-driven.
-// The repetitive assertion pattern is a clear signal.
-
-func TestValidateEmailValid(t *testing.T) {
-	result := ValidateEmail("user@example.com")
-	if !result {
-		t.Error("ValidateEmail(\"user@example.com\") should be true")
-	}
-}
-
-func TestValidateEmailEmpty(t *testing.T) {
-	result := ValidateEmail("")
-	if result {
-		t.Error("ValidateEmail(\"\") should be false")
-	}
-}
-
-func TestValidateEmailNoAt(t *testing.T) {
-	result := ValidateEmail("userexample.com")
-	if result {
-		t.Error("ValidateEmail(\"userexample.com\") should be false")
-	}
-}
-
-func TestValidateEmailNoDomain(t *testing.T) {
-	result := ValidateEmail("user@")
-	if result {
-		t.Error("ValidateEmail(\"user@\") should be false")
-	}
-}
-
-// This test forces the exercise to fail until you refactor.
-// Delete this function after converting all tests above to table-driven tests.
-func TestRefactorToTableDriven(t *testing.T) {
-	t.Fatal("EXERCISE: Refactor all tests above into 3 table-driven test functions " +
-		"(TestCategorize, TestFizzBuzz, TestValidateEmail) using t.Run subtests, " +
-		"then delete this function.")
 }

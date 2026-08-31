@@ -1,13 +1,8 @@
-// project_practices.go
-// Fix common Go project anti-patterns: naming, getters, utility packages, docs
-//
-// This program demonstrates several Go project organization mistakes:
-// 1. Java-style Get/Set methods for exported fields
-// 2. "utils" grab-bag package (simulated with a utils struct)
-// 3. Poor naming conventions (stuttering, misleading names)
-// 4. Missing documentation on exported types
-//
-// Fix all the anti-patterns to follow Go conventions.
+//go:build ignore
+// +build ignore
+
+// project_practices.go - SOLUTION
+// Fixed: Go naming conventions, no stuttering, no utils, no Get prefix.
 
 package main
 
@@ -17,66 +12,54 @@ import (
 	"unicode"
 )
 
-// BUG 1: Java-style getters and setters on exported fields.
-// In Go, if a field is exported (capitalized), just use it directly.
-// If you need encapsulation, make the field unexported and use a method
-// named without "Get" prefix (e.g., Name() not GetName()).
-//
-// TODO: Fix this type. Either:
-// - Make fields exported and remove Get/Set methods, OR
-// - Make fields unexported and rename GetX() to X()
-type UserUser struct { // BUG 3: Stuttering name "UserUser" - should just be "User"
+// Fixed: Renamed UserUser to User. No stuttering.
+// Using unexported fields with Go-style accessors (no Get prefix).
+type User struct {
 	name  string
 	email string
 	age   int
 }
 
-func NewUserUser(name, email string, age int) *UserUser {
-	return &UserUser{name: name, email: email, age: age}
+func NewUser(name, email string, age int) *User {
+	return &User{name: name, email: email, age: age}
 }
 
-// BUG: Java-style getter. In Go, this should be Name() not GetName().
-func (u *UserUser) GetName() string {
+// Fixed: Name() instead of GetName(). Go convention.
+func (u *User) Name() string {
 	return u.name
 }
 
-// BUG: Unnecessary setter. If you need to set, either export the field
-// or provide a method with a meaningful name.
-func (u *UserUser) SetName(name string) {
-	u.name = name
-}
-
-func (u *UserUser) GetEmail() string {
+// Fixed: Email() instead of GetEmail().
+func (u *User) Email() string {
 	return u.email
 }
 
-func (u *UserUser) SetEmail(email string) {
-	u.email = email
-}
-
-func (u *UserUser) GetAge() int {
+// Fixed: Age() instead of GetAge().
+func (u *User) Age() int {
 	return u.age
 }
 
-func (u *UserUser) SetAge(age int) {
+// Fixed: SetName is acceptable when you need controlled mutation.
+func (u *User) SetName(name string) {
+	u.name = name
+}
+
+func (u *User) SetEmail(email string) {
+	u.email = email
+}
+
+func (u *User) SetAge(age int) {
 	u.age = age
 }
 
-func (u *UserUser) String() string {
+func (u *User) String() string {
 	return fmt.Sprintf("%s <%s> (age %d)", u.name, u.email, u.age)
 }
 
-// BUG 2: "Utils" grab-bag. In Go, avoid packages/types named "utils",
-// "helpers", "common", etc. Instead, name things by what they DO.
-//
-// TODO: Break this into properly named functions:
-// - StringUtils.Reverse -> just reverseString()
-// - StringUtils.Capitalize -> just capitalizeWords()
-// - StringUtils.CountVowels -> just countVowels()
-// Each function should be a standalone function, not a method on a struct.
-type StringUtils struct{}
+// Fixed: Standalone functions instead of a StringUtils struct.
+// Each function is named by what it does, not lumped in a "utils" bag.
 
-func (StringUtils) Reverse(s string) string {
+func reverseString(s string) string {
 	runes := []rune(s)
 	for i, j := 0, len(runes)-1; i < j; i, j = i+1, j-1 {
 		runes[i], runes[j] = runes[j], runes[i]
@@ -84,7 +67,7 @@ func (StringUtils) Reverse(s string) string {
 	return string(runes)
 }
 
-func (StringUtils) Capitalize(s string) string {
+func capitalizeWords(s string) string {
 	words := strings.Fields(s)
 	for i, word := range words {
 		if len(word) > 0 {
@@ -96,7 +79,7 @@ func (StringUtils) Capitalize(s string) string {
 	return strings.Join(words, " ")
 }
 
-func (StringUtils) CountVowels(s string) int {
+func countVowels(s string) int {
 	count := 0
 	for _, r := range strings.ToLower(s) {
 		switch r {
@@ -107,53 +90,44 @@ func (StringUtils) CountVowels(s string) int {
 	return count
 }
 
-// BUG 3: More stuttering names and poor conventions.
-// ConfigConfig should be Config.
-// The ConfigConfig.ConfigValue field stutters: config.ConfigValue
-// TODO: Fix the naming.
-type ConfigConfig struct {
-	ConfigValue string
-	ConfigType  string
+// Fixed: Renamed ConfigConfig to Config. Fields don't stutter.
+type Config struct {
+	Value string // Was ConfigValue - no need for prefix
+	Type  string // Was ConfigType - no need for prefix
 }
 
-func NewConfigConfig(value, configType string) *ConfigConfig {
-	return &ConfigConfig{
-		ConfigValue: value,
-		ConfigType:  configType,
+func NewConfig(value, configType string) *Config {
+	return &Config{
+		Value: value,
+		Type:  configType,
 	}
-}
-
-// BUG: GetConfigValue stutters and uses Get prefix.
-func (c *ConfigConfig) GetConfigValue() string {
-	return c.ConfigValue
 }
 
 func main() {
 	fmt.Println("=== Project Practices ===")
 
-	// Using the Java-style getters/setters
+	// Fixed: Using Go-style accessors
 	fmt.Println("\n--- User (fix Get/Set anti-pattern) ---")
-	user := NewUserUser("Alice", "alice@example.com", 30)
-	fmt.Println("Name:", user.GetName())
-	fmt.Println("Email:", user.GetEmail())
-	fmt.Println("Age:", user.GetAge())
+	user := NewUser("Alice", "alice@example.com", 30)
+	fmt.Println("Name:", user.Name())
+	fmt.Println("Email:", user.Email())
+	fmt.Println("Age:", user.Age())
 	user.SetName("Bob")
 	user.SetEmail("bob@example.com")
 	user.SetAge(25)
 	fmt.Println("Updated:", user)
 
-	// Using the utility grab-bag
+	// Fixed: Standalone functions, no utils struct
 	fmt.Println("\n--- StringUtils (fix utils anti-pattern) ---")
-	utils := StringUtils{}
-	fmt.Println("Reverse 'hello':", utils.Reverse("hello"))
-	fmt.Println("Capitalize 'hello world':", utils.Capitalize("hello world"))
-	fmt.Println("Vowels in 'beautiful':", utils.CountVowels("beautiful"))
+	fmt.Println("Reverse 'hello':", reverseString("hello"))
+	fmt.Println("Capitalize 'hello world':", capitalizeWords("hello world"))
+	fmt.Println("Vowels in 'beautiful':", countVowels("beautiful"))
 
-	// Using stuttering names
+	// Fixed: Clean naming, no stuttering
 	fmt.Println("\n--- Config (fix stuttering names) ---")
-	cfg := NewConfigConfig("production", "environment")
-	fmt.Println("Config value:", cfg.GetConfigValue())
-	fmt.Println("Config type:", cfg.ConfigType)
+	cfg := NewConfig("production", "environment")
+	fmt.Println("Config value:", cfg.Value)
+	fmt.Println("Config type:", cfg.Type)
 
 	fmt.Println("\nProject practices fixed!")
 }

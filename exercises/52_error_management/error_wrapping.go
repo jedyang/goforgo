@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 package main
 
 import (
@@ -5,21 +8,19 @@ import (
 	"fmt"
 )
 
-// 100 Go Mistakes #49: Error Wrapping
+// 100 Go Mistakes #49: Error Wrapping (Solution)
 //
-// Three bugs to fix:
-// 1. getUser() returns bare errors with no context — caller can't tell WHAT failed
-// 2. handleRequest() uses %v instead of %w, breaking the error chain
-// 3. getFromCache() wraps an internal error with %w, leaking implementation details
-//
-// FIX all three patterns to use proper error wrapping.
+// Fixed all three error wrapping patterns:
+// 1. Added context with %w so callers know what failed
+// 2. Used %w instead of %v to preserve the error chain
+// 3. Used %v (no wrapping) to hide implementation details
 
 var (
 	ErrNotFound = errors.New("not found")
 	ErrInternal = errors.New("internal error")
 )
 
-// --- Bug 1: No context added to errors ---
+// --- Fix 1: Add context with %w ---
 
 func findUser(id int) error {
 	if id == 42 {
@@ -31,27 +32,26 @@ func findUser(id int) error {
 func getUser(id int) error {
 	err := findUser(id)
 	if err != nil {
-		// BUG: Returns the bare error with no context.
-		// The caller has no idea WHAT was "not found" — a user? a file? a record?
-		return err
+		// Fixed: Wrap with context so callers know WHAT was not found.
+		// errors.Is(result, ErrNotFound) still works through the chain.
+		return fmt.Errorf("getUser id=%d: %w", id, err)
 	}
 	return nil
 }
 
-// --- Bug 2: %v instead of %w ---
+// --- Fix 2: Use %w to preserve error chain ---
 
 func handleRequest(userID int) error {
 	err := getUser(userID)
 	if err != nil {
-		// BUG: %v converts the error to a string, creating a NEW error.
-		// The original error chain is lost — errors.Is(result, ErrNotFound)
-		// will return false because ErrNotFound is no longer in the chain.
-		return fmt.Errorf("request failed: %v", err)
+		// Fixed: %w preserves the error chain.
+		// errors.Is(result, ErrNotFound) returns true.
+		return fmt.Errorf("handleRequest: %w", err)
 	}
 	return nil
 }
 
-// --- Bug 3: Wrapping leaks implementation details ---
+// --- Fix 3: Don't wrap internal errors ---
 
 var errRedisDown = errors.New("redis: connection refused")
 
@@ -62,10 +62,10 @@ func connectToRedis() error {
 func getFromCache(key string) error {
 	err := connectToRedis()
 	if err != nil {
-		// BUG: Wrapping with %w exposes that we use Redis internally.
-		// Callers can now do errors.Is(err, errRedisDown) and couple
-		// to our implementation. If we switch to memcached, callers break.
-		return fmt.Errorf("cache error for %q: %w", key, err)
+		// Fixed: Don't wrap the internal error — create a new error
+		// that doesn't expose our Redis dependency. Callers can't
+		// do errors.Is(err, errRedisDown) anymore.
+		return fmt.Errorf("cache unavailable for key %q", key)
 	}
 	return nil
 }
@@ -73,23 +73,23 @@ func getFromCache(key string) error {
 func main() {
 	fmt.Println("=== Error Wrapping ===")
 
-	fmt.Println("--- Bug 1: No Context ---")
+	fmt.Println("--- Fix 1: Context Added ---")
 	err := getUser(42)
 	fmt.Printf("Error: %v\n", err)
 	fmt.Printf("Is ErrNotFound: %v\n", errors.Is(err, ErrNotFound))
-	fmt.Printf("Has context about what failed: no\n")
+	fmt.Printf("Has context about what failed: yes\n")
 
 	fmt.Println()
 
-	fmt.Println("--- Bug 2: Wrong Verb ---")
+	fmt.Println("--- Fix 2: Correct Verb ---")
 	err = handleRequest(42)
 	fmt.Printf("Error: %v\n", err)
-	fmt.Printf("Is ErrNotFound: %v (chain broken by %%v!)\n", errors.Is(err, ErrNotFound))
+	fmt.Printf("Is ErrNotFound: %v (chain preserved by %%w!)\n", errors.Is(err, ErrNotFound))
 
 	fmt.Println()
 
-	fmt.Println("--- Bug 3: Leaking Implementation ---")
+	fmt.Println("--- Fix 3: Implementation Hidden ---")
 	err = getFromCache("session-abc")
 	fmt.Printf("Error: %v\n", err)
-	fmt.Printf("Is errRedisDown: %v (leaks Redis dependency!)\n", errors.Is(err, errRedisDown))
+	fmt.Printf("Is errRedisDown: %v (implementation detail hidden!)\n", errors.Is(err, errRedisDown))
 }

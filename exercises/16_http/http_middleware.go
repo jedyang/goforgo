@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 // http_middleware.go
 // Learn HTTP middleware and routing patterns in Go
 
@@ -11,65 +14,65 @@ import (
 	"time"
 )
 
-// TODO: Create a logging middleware function
+// Create a logging middleware function
 // Middleware takes http.Handler and returns http.Handler
 func loggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// TODO: Log request method and URL
+		// Log request method and URL
 		start := time.Now()
-		fmt.Printf("/* log request method and URL */\n")
-		
-		// TODO: Call the next handler
-		/* call next handler */
-		
-		// TODO: Log response time
-		fmt.Printf("/* log response time using start variable */\n")
+		fmt.Printf("[%s] %s %s", time.Now().Format("15:04:05"), r.Method, r.URL.Path)
+
+		// Call the next handler
+		next.ServeHTTP(w, r)
+
+		// Log response time
+		fmt.Printf(" - %v\n", time.Since(start))
 	})
 }
 
-// TODO: Create authentication middleware
+// Create authentication middleware
 func authMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// TODO: Check for Authorization header
-		authHeader := /* get Authorization header from request */
+		// Check for Authorization header
+		authHeader := r.Header.Get("Authorization")
 		if authHeader == "" {
 			http.Error(w, "Authorization header required", http.StatusUnauthorized)
 			return
 		}
-		
-		// TODO: Validate token (simple check for "Bearer valid-token")
+
+		// Validate token (simple check for "Bearer valid-token")
 		if !strings.HasPrefix(authHeader, "Bearer ") {
 			http.Error(w, "Invalid authorization format", http.StatusUnauthorized)
 			return
 		}
-		
+
 		token := strings.TrimPrefix(authHeader, "Bearer ")
 		if token != "valid-token" {
 			http.Error(w, "Invalid token", http.StatusUnauthorized)
 			return
 		}
-		
-		// TODO: Add user info to request context
+
+		// Add user info to request context
 		// For simplicity, we'll just proceed
-		/* call next handler */
+		next.ServeHTTP(w, r)
 	})
 }
 
-// TODO: Create CORS middleware
+// Create CORS middleware
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// TODO: Set CORS headers
+		// Set CORS headers
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
-		
-		// TODO: Handle preflight OPTIONS requests
+
+		// Handle preflight OPTIONS requests
 		if r.Method == "OPTIONS" {
 			w.WriteHeader(http.StatusOK)
 			return
 		}
-		
-		/* call next handler */
+
+		next.ServeHTTP(w, r)
 	})
 }
 
@@ -87,62 +90,62 @@ func apiHandler(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, `{"message": "API endpoint", "method": "%s"}`, r.Method)
 }
 
-// TODO: Create a router with path-based routing
+// Create a router with path-based routing
 func createRouter() *http.ServeMux {
-	// TODO: Create new ServeMux
-	mux := /* create new ServeMux */
-	
-	// TODO: Register routes
+	// Create new ServeMux
+	mux := http.NewServeMux()
+
+	// Register routes
 	mux.HandleFunc("/", homeHandler)
 	mux.HandleFunc("/api/", apiHandler)
 	mux.HandleFunc("/protected", protectedHandler)
-	
+
 	return mux
 }
 
-// TODO: Chain multiple middleware functions
+// Chain multiple middleware functions
 func chainMiddleware(handler http.Handler, middleware ...func(http.Handler) http.Handler) http.Handler {
-	// TODO: Apply middleware in reverse order
+	// Apply middleware in reverse order
 	for i := len(middleware) - 1; i >= 0; i-- {
-		/* apply middleware[i] to handler */
+		handler = middleware[i](handler)
 	}
 	return handler
 }
 
 func main() {
 	fmt.Println("Setting up HTTP server with middleware...")
-	
-	// TODO: Create router
-	router := /* create router */
-	
-	// TODO: Apply middleware to all routes
+
+	// Create router
+	router := createRouter()
+
+	// Apply middleware to all routes
 	// Chain: CORS -> Logging -> (Auth for protected routes only)
-	
+
 	// For public routes (all except /protected)
 	publicHandler := chainMiddleware(router,
 		corsMiddleware,
 		loggingMiddleware,
 	)
-	
-	// TODO: Create a separate handler for protected routes
+
+	// Create a separate handler for protected routes
 	protectedMux := http.NewServeMux()
 	protectedMux.HandleFunc("/protected", protectedHandler)
-	
+
 	protectedHandler := chainMiddleware(protectedMux,
 		corsMiddleware,
 		loggingMiddleware,
 		authMiddleware,
 	)
-	
-	// TODO: Create main handler that routes to appropriate handler
+
+	// Create main handler that routes to appropriate handler
 	mainHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/protected") {
-			/* call protectedHandler */
+			protectedHandler.ServeHTTP(w, r)
 			return
 		}
-		/* call publicHandler */
+		publicHandler.ServeHTTP(w, r)
 	})
-	
+
 	fmt.Println("Server starting on :8080")
 	fmt.Println("Routes:")
 	fmt.Println("  GET  /           - Home page (public)")
@@ -153,15 +156,15 @@ func main() {
 	fmt.Println("  curl -H 'Authorization: Bearer valid-token' http://localhost:8080/protected")
 	fmt.Println("")
 	fmt.Println("Press Ctrl+C to stop the server")
-	
-	// TODO: Start server with timeout configurations
+
+	// Start server with timeout configurations
 	server := &http.Server{
 		Addr:           ":8080",
 		Handler:        mainHandler,
-		ReadTimeout:    /* set 10 second timeout */,
-		WriteTimeout:   /* set 10 second timeout */,
+		ReadTimeout:    10 * time.Second,
+		WriteTimeout:   10 * time.Second,
 		MaxHeaderBytes: 1 << 20, // 1 MB
 	}
-	
-	/* start the server */
+
+	log.Fatal(server.ListenAndServe())
 }

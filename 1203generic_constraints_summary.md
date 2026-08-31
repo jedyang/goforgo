@@ -1,3 +1,9 @@
+---
+theme: default
+themeName: "默认主题"
+title: "1203generic_constraints_summary"
+---
+
 # 12.3 Go 泛型约束 (Generic Constraints)
 
 > 泛型约束决定了类型参数能做什么。Go 通过 interface 定义约束，支持联合类型（`~int | ~float64`）、方法约束（`String() string`）以及二者的组合，精确控制类型参数的能力范围。

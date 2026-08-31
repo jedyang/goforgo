@@ -1,3 +1,9 @@
+---
+theme: default
+themeName: "默认主题"
+title: "0901_interface_basics_study_notes"
+---
+
 # Go Interface 基础知识学习笔记
 
 ## 1. 接口的定义

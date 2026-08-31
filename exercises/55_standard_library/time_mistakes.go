@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 package main
 
 import (
@@ -7,20 +10,16 @@ import (
 
 // 100 Go Mistakes #75, #76: Time duration confusion and time.After memory leaks
 //
-// This exercise covers two common time-related mistakes:
-// 1. Passing an integer where time.Duration is expected (nanoseconds vs seconds)
-// 2. Using time.After inside a loop, which leaks timers
+// Solution: Use explicit duration multipliers and reusable timers.
 
 func main() {
 	fmt.Println("=== Time Mistakes ===")
 	fmt.Println()
 
-	// --- Mistake #75: Wrong time.Duration value ---
 	fmt.Println("--- Duration Confusion ---")
 	demonstrateDurationConfusion()
 	fmt.Println()
 
-	// --- Mistake #76: time.After memory leak ---
 	fmt.Println("--- Timer Leak Fix ---")
 	demonstrateTimerLeak()
 	fmt.Println()
@@ -28,25 +27,20 @@ func main() {
 	fmt.Println("All time checks passed!")
 }
 
-// demonstrateDurationConfusion shows the mistake of passing raw integers
-// where time.Duration is expected.
 func demonstrateDurationConfusion() {
-	// BUG: This creates a duration of 1000 nanoseconds, NOT 1000 milliseconds!
-	// When you pass an untyped integer to a function expecting time.Duration,
-	// Go interprets it as nanoseconds because time.Duration's base unit is nanoseconds.
-	//
-	// TODO: Fix both durations below to represent the intended time values.
+	// FIXED: Use explicit time unit multipliers instead of raw integers.
+	// time.Duration's base unit is nanoseconds, so always multiply by the
+	// desired unit constant.
 
-	// Intended: 1 second (1000 milliseconds)
-	tickInterval := time.Duration(1000)
+	// Intended: 1 second
+	tickInterval := 1 * time.Second
 
 	// Intended: 500 milliseconds
-	timeout := time.Duration(500)
+	timeout := 500 * time.Millisecond
 
 	fmt.Printf("Tick interval: %v (intended: 1s)\n", tickInterval)
 	fmt.Printf("Timeout: %v (intended: 500ms)\n", timeout)
 
-	// Check that the values are correct
 	if tickInterval == 1*time.Second {
 		fmt.Println("PASS: tick interval is 1 second")
 	} else {
@@ -60,14 +54,9 @@ func demonstrateDurationConfusion() {
 	}
 }
 
-// demonstrateTimerLeak shows the pattern that leaks timers in a loop.
-// In production code with a long-running for-select loop, calling time.After
-// on every iteration creates a new timer each time. Old timers are not garbage
-// collected until they fire, causing memory leaks.
 func demonstrateTimerLeak() {
 	events := make(chan string, 5)
 
-	// Simulate some events
 	go func() {
 		for _, msg := range []string{"alpha", "beta", "gamma", "delta", "done"} {
 			events <- msg
@@ -77,12 +66,11 @@ func demonstrateTimerLeak() {
 
 	var received []string
 
-	// BUG: time.After creates a NEW timer channel on every loop iteration.
-	// Each call allocates a timer that won't be GC'd until it fires.
-	// In a long-running service, this is a memory leak.
-	//
-	// TODO: Replace time.After with time.NewTimer and reset it on each iteration.
-	// Use timer.Reset() to reuse the same timer instead of creating new ones.
+	// FIXED: Use time.NewTimer and Reset instead of time.After in loops.
+	// This reuses a single timer allocation instead of creating a new one per iteration.
+	timer := time.NewTimer(1 * time.Second)
+	defer timer.Stop()
+
 	for {
 		select {
 		case msg := <-events:
@@ -92,7 +80,15 @@ func demonstrateTimerLeak() {
 				return
 			}
 			received = append(received, msg)
-		case <-time.After(1 * time.Second):
+			// Reset the timer for the next iteration
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			timer.Reset(1 * time.Second)
+		case <-timer.C:
 			fmt.Println("FAIL: still using time.After in loop (memory leak)")
 			return
 		}

@@ -1,4 +1,4 @@
-// buffered_io.go
+// buffered_io.go - SOLUTION
 // Learn buffered I/O operations for performance
 
 package main
@@ -14,7 +14,7 @@ import (
 func main() {
 	fmt.Println("=== Buffered I/O Operations ===")
 	
-	// TODO: Create test data
+	// Create test data
 	testData := []string{
 		"Line 1: Hello, buffered I/O!",
 		"Line 2: This is a test.",
@@ -27,48 +27,48 @@ func main() {
 	
 	fmt.Println("\n=== Buffered Writing ===")
 	
-	// TODO: Create file for writing
-	file, err := /* create file */
+	// Create file for writing
+	file, err := os.Create(filename)
 	if err != nil {
 		fmt.Printf("Error creating file: %v\n", err)
 		return
 	}
 	
-	// TODO: Create buffered writer
-	writer := /* create buffered writer */
+	// Create buffered writer
+	writer := bufio.NewWriter(file)
 	
 	fmt.Println("Writing data with buffered writer...")
 	for i, line := range testData {
-		// TODO: Write line to buffered writer
-		/* write line + newline */
+		// Write line to buffered writer
+		writer.WriteString(line + "\n")
 		fmt.Printf("Wrote line %d (buffered)\n", i+1)
 	}
 	
-	// TODO: Flush buffer to ensure data is written
-	/* flush the buffer */
+	// Flush buffer to ensure data is written
+	writer.Flush()
 	file.Close()
 	
 	fmt.Println("Data written and flushed to file")
 	
 	fmt.Println("\n=== Buffered Reading ===")
 	
-	// TODO: Open file for reading
-	file, err = /* open file for reading */
+	// Open file for reading
+	file, err = os.Open(filename)
 	if err != nil {
 		fmt.Printf("Error opening file: %v\n", err)
 		return
 	}
 	defer file.Close()
 	
-	// TODO: Create buffered reader
-	reader := /* create buffered reader */
+	// Create buffered reader
+	reader := bufio.NewReader(file)
 	
 	fmt.Println("Reading data with buffered reader:")
 	lineNum := 1
 	
 	for {
-		// TODO: Read line from buffered reader
-		line, err := /* read line */
+		// Read line from buffered reader
+		line, err := reader.ReadString('\n')
 		if err == io.EOF {
 			break
 		}
@@ -77,44 +77,44 @@ func main() {
 			break
 		}
 		
-		fmt.Printf("Line %d: %s\n", lineNum, line)
+		fmt.Printf("Line %d: %s", lineNum, line)
 		lineNum++
 	}
 	
 	fmt.Println("\n=== Scanner Usage ===")
 	
-	// TODO: Reset file position
+	// Reset file position
 	file.Seek(0, 0)
 	
-	// TODO: Create scanner
-	scanner := /* create scanner */
+	// Create scanner
+	scanner := bufio.NewScanner(file)
 	
 	fmt.Println("Reading with scanner:")
 	lineNum = 1
 	
-	for /* scan next line */ {
-		line := /* get scanned text */
+	for scanner.Scan() {
+		line := scanner.Text()
 		fmt.Printf("Scanned line %d: %s\n", lineNum, line)
 		lineNum++
 	}
 	
-	// TODO: Check for scanner errors
-	if err := /* get scanner error */; err != nil {
+	// Check for scanner errors
+	if err := scanner.Err(); err != nil {
 		fmt.Printf("Scanner error: %v\n", err)
 	}
 	
 	fmt.Println("\n=== String I/O ===")
 	
-	// TODO: Create string reader
+	// Create string reader
 	stringData := "Hello\nWorld\nFrom\nString\nReader"
-	stringReader := /* create strings.Reader */
+	stringReader := strings.NewReader(stringData)
 	
-	// TODO: Create buffered reader from string
-	bufferedStringReader := /* create buffered reader */
+	// Create buffered reader from string
+	bufferedStringReader := bufio.NewReader(stringReader)
 	
 	fmt.Println("Reading from string with buffered reader:")
 	for {
-		line, err := /* read line */
+		line, err := bufferedStringReader.ReadString('\n')
 		if err == io.EOF {
 			break
 		}
@@ -122,27 +122,27 @@ func main() {
 			fmt.Printf("Error: %v\n", err)
 			break
 		}
-		fmt.Printf("String line: %s\n", line)
+		fmt.Printf("String line: %s", line)
 	}
 	
 	fmt.Println("\n=== Custom Buffer Sizes ===")
 	
-	// TODO: Test different buffer sizes
+	// Test different buffer sizes
 	bufferSizes := []int{16, 64, 256, 1024}
 	
 	for _, size := range bufferSizes {
 		fmt.Printf("\nTesting buffer size: %d bytes\n", size)
 		
-		// TODO: Create writer with custom buffer size
+		// Create writer with custom buffer size
 		file, _ = os.Create("buffer_test.txt")
-		customWriter := /* create buffered writer with custom size */
+		customWriter := bufio.NewWriterSize(file, size)
 		
 		// Write some data
 		testString := strings.Repeat("A", 100) // 100 'A' characters
-		/* write test string */
+		customWriter.WriteString(testString)
 		
-		// TODO: Check available buffer space
-		available := /* get available buffer space */
+		// Check available buffer space
+		available := customWriter.Available()
 		fmt.Printf("Available buffer space: %d bytes\n", available)
 		
 		customWriter.Flush()
@@ -151,37 +151,37 @@ func main() {
 	
 	fmt.Println("\n=== Peek and Discard Operations ===")
 	
-	// TODO: Create reader for peeking
+	// Create reader for peeking
 	peekData := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-	peekReader := /* create buffered reader from string */
+	peekReader := bufio.NewReader(strings.NewReader(peekData))
 	
-	// TODO: Peek at data without consuming it
-	peeked, err := /* peek at first 5 bytes */
+	// Peek at data without consuming it
+	peeked, err := peekReader.Peek(5)
 	if err != nil {
 		fmt.Printf("Peek error: %v\n", err)
 	} else {
 		fmt.Printf("Peeked data: %s\n", string(peeked))
 	}
 	
-	// TODO: Read data normally
+	// Read data normally
 	normalRead := make([]byte, 3)
-	n, err := /* read 3 bytes normally */
+	n, err := peekReader.Read(normalRead)
 	if err != nil {
 		fmt.Printf("Read error: %v\n", err)
 	} else {
 		fmt.Printf("Normal read (%d bytes): %s\n", n, string(normalRead))
 	}
 	
-	// TODO: Discard some data
-	discarded, err := /* discard 2 bytes */
+	// Discard some data
+	discarded, err := peekReader.Discard(2)
 	if err != nil {
 		fmt.Printf("Discard error: %v\n", err)
 	} else {
 		fmt.Printf("Discarded %d bytes\n", discarded)
 	}
 	
-	// TODO: Read remaining data
-	remaining, err := /* read remaining data */
+	// Read remaining data
+	remaining, err := io.ReadAll(peekReader)
 	if err != nil && err != io.EOF {
 		fmt.Printf("Final read error: %v\n", err)
 	} else {
@@ -190,9 +190,9 @@ func main() {
 	
 	fmt.Println("\n=== Cleanup ===")
 	
-	// TODO: Remove test files
-	/* remove buffered_test.txt */
-	/* remove buffer_test.txt */
+	// Remove test files
+	os.Remove("buffered_test.txt")
+	os.Remove("buffer_test.txt")
 	
 	fmt.Println("Test files cleaned up")
 }

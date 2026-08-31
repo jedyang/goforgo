@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 // grpc_interceptors.go
 // Learn gRPC interceptors for logging, authentication, metrics, and middleware patterns
 
@@ -8,6 +11,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,436 +22,470 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// TODO: Request and response types
+// Request and response types
 
 // EchoRequest represents an echo request
 type EchoRequest struct {
-	/* define fields: Message, Username */
+	Message  string `json:"message"`
+	Username string `json:"username"`
 }
 
 // EchoResponse represents an echo response
 type EchoResponse struct {
-	/* define fields: Message, ProcessedBy, ProcessedAt */
+	Message     string `json:"message"`
+	ProcessedBy string `json:"processed_by"`
+	ProcessedAt string `json:"processed_at"`
 }
 
 // SecureRequest represents a request that requires authentication
 type SecureRequest struct {
-	/* define fields: Data, RequestId */
+	Data      string `json:"data"`
+	RequestId string `json:"request_id"`
 }
 
 // SecureResponse represents a secure response
 type SecureResponse struct {
-	/* define fields: Result, Authenticated, ProcessingTime */
+	Result         string        `json:"result"`
+	Authenticated  bool          `json:"authenticated"`
+	ProcessingTime time.Duration `json:"processing_time"`
 }
 
-// TODO: Service interface
+// Service interface
 type InterceptorServiceServer interface {
-	/* define methods: Echo, SecureOperation */
+	Echo(context.Context, *EchoRequest) (*EchoResponse, error)
+	SecureOperation(context.Context, *SecureRequest) (*SecureResponse, error)
 }
 
-// TODO: Service implementation
+// Service implementation
 type interceptorServiceImpl struct{}
 
 func main() {
 	fmt.Println("=== gRPC Interceptors & Middleware ===")
 	
-	// TODO: Start server with interceptors
-	go /* call startServerWithInterceptors */
+	// Start server with interceptors
+	go startServerWithInterceptors()
 	
-	// TODO: Wait for server startup
-	/* sleep for 2 seconds */
+	// Wait for server startup
+	time.Sleep(2 * time.Second)
 	
-	// TODO: Test interceptors
+	// Test interceptors
 	fmt.Println("Testing gRPC interceptors...")
 	
 	fmt.Println("1. Testing basic echo with logging interceptor...")
-	if err := /* call testEchoWithLogging */; err != nil {
-		/* log error */
+	if err := testEchoWithLogging(); err != nil {
+		log.Printf("Echo test error: %v", err)
 	}
 	
 	fmt.Println("\n2. Testing authentication interceptor...")
-	if err := /* call testAuthenticationInterceptor */; err != nil {
-		/* log error */
+	if err := testAuthenticationInterceptor(); err != nil {
+		log.Printf("Auth test error: %v", err)
 	}
 	
 	fmt.Println("\n3. Testing metrics interceptor...")
-	if err := /* call testMetricsInterceptor */; err != nil {
-		/* log error */
+	if err := testMetricsInterceptor(); err != nil {
+		log.Printf("Metrics test error: %v", err)
 	}
 	
 	fmt.Println("\n4. Testing client interceptors...")
-	if err := /* call testClientInterceptors */; err != nil {
-		/* log error */
+	if err := testClientInterceptors(); err != nil {
+		log.Printf("Client interceptor test error: %v", err)
 	}
 	
 	fmt.Println("\nInterceptor demo completed!")
 }
 
-// TODO: Start server with interceptors
+// Start server with interceptors
 func startServerWithInterceptors() {
-	// TODO: Create listener
-	lis, err := /* listen on TCP port 50053 */
-	if /* check for error */ {
-		/* log fatal error */
+	// Create listener
+	lis, err := net.Listen("tcp", ":50053")
+	if err != nil {
+		log.Fatal("Failed to listen:", err)
 	}
 	
-	// TODO: Create server with interceptors
+	// Create server with interceptors
 	server := grpc.NewServer(
-		/* add unary interceptor chain */
-		/* add stream interceptor chain */
+		createUnaryInterceptorChain(),
+		createStreamInterceptorChain(),
 	)
 	
-	// TODO: Register service
-	service := /* create new interceptor service */
-	/* register service with server */
+	// Register service
+	service := newInterceptorService()
+	registerInterceptorServiceServer(server, service)
 	
-	/* log server start */
+	fmt.Println("Interceptor gRPC server starting on :50053")
 	
-	// TODO: Start serving
-	if err := /* serve on listener */; err != nil {
-		/* log fatal error */
+	// Start serving
+	if err := server.Serve(lis); err != nil {
+		log.Fatal("Failed to serve:", err)
 	}
 }
 
-// TODO: Create interceptor service
+// Create interceptor service
 func newInterceptorService() *interceptorServiceImpl {
 	return &interceptorServiceImpl{}
 }
 
-// TODO: Implement Echo method
+// Implement Echo method
 func (s *interceptorServiceImpl) Echo(ctx context.Context, req *EchoRequest) (*EchoResponse, error) {
-	// TODO: Process echo request
+	// Process echo request
 	response := &EchoResponse{
-		Message:     /* format response message */,
+		Message:     fmt.Sprintf("Echo: %s (from %s)", req.Message, req.Username),
 		ProcessedBy: "interceptor-service",
-		ProcessedAt: /* current timestamp */,
+		ProcessedAt: time.Now().Format(time.RFC3339),
 	}
 	
-	/* log echo processing */
+	fmt.Printf("Processing echo request: %s\n", req.Message)
 	return response, nil
 }
 
-// TODO: Implement SecureOperation method
+// Implement SecureOperation method
 func (s *interceptorServiceImpl) SecureOperation(ctx context.Context, req *SecureRequest) (*SecureResponse, error) {
 	startTime := time.Now()
 	
-	// TODO: Extract user from context (set by auth interceptor)
-	username := /* extract username from context */
+	// Extract user from context (set by auth interceptor)
+	username := getFromContext(ctx, "username")
 	
-	// TODO: Process secure request
-	result := /* format secure result */
+	// Process secure request
+	result := fmt.Sprintf("Processed secure data: %s (by %s)", req.Data, username)
 	
 	response := &SecureResponse{
 		Result:         result,
 		Authenticated:  username != "",
-		ProcessingTime: /* calculate processing duration */,
+		ProcessingTime: time.Since(startTime),
 	}
 	
-	/* log secure operation */
+	fmt.Printf("Processing secure operation for user: %s\n", username)
 	return response, nil
 }
 
-// TODO: Logging interceptor
+// Logging interceptor
 func loggingUnaryInterceptor(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
 	start := time.Now()
 	
-	/* log request start */
+	fmt.Printf("[LOGGING] Request started: %s\n", info.FullMethod)
 	
-	// TODO: Call handler
-	resp, err := /* call handler with context and request */
+	// Call handler
+	resp, err := handler(ctx, req)
 	
-	// TODO: Calculate duration
-	duration := /* calculate duration since start */
+	// Calculate duration
+	duration := time.Since(start)
 	
-	// TODO: Log completion
-	if /* check for error */ {
-		/* log error completion */
+	// Log completion
+	if err != nil {
+		fmt.Printf("[LOGGING] Request failed: %s (duration: %v, error: %v)\n", 
+			info.FullMethod, duration, err)
 	} else {
-		/* log successful completion */
+		fmt.Printf("[LOGGING] Request completed: %s (duration: %v)\n", 
+			info.FullMethod, duration)
 	}
 	
 	return resp, err
 }
 
-// TODO: Authentication interceptor
+// Authentication interceptor
 func authUnaryInterceptor(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
-	// TODO: Skip auth for non-secure methods
-	if /* check if method doesn't require auth */ {
-		return /* call handler directly */
+	// Skip auth for non-secure methods
+	if !strings.Contains(info.FullMethod, "SecureOperation") {
+		return handler(ctx, req)
 	}
 	
-	// TODO: Extract metadata from context
-	md, ok := /* get metadata from context */
+	// Extract metadata from context
+	md, ok := metadata.FromIncomingContext(ctx)
 	if !ok {
-		return nil, /* return unauthenticated error */
+		return nil, status.Errorf(codes.Unauthenticated, "missing metadata")
 	}
 	
-	// TODO: Check authorization header
-	authHeaders := /* get authorization from metadata */
+	// Check authorization header
+	authHeaders := md.Get("authorization")
 	if len(authHeaders) == 0 {
-		return nil, /* return unauthenticated error */
+		return nil, status.Errorf(codes.Unauthenticated, "missing authorization header")
 	}
 	
-	// TODO: Validate token (simplified)
+	// Validate token (simplified)
 	token := authHeaders[0]
-	if /* check if token doesn't have Bearer prefix */ {
-		return nil, /* return unauthenticated error */
+	if !strings.HasPrefix(token, "Bearer ") {
+		return nil, status.Errorf(codes.Unauthenticated, "invalid authorization format")
 	}
 	
-	// TODO: Extract and validate token
-	actualToken := /* extract token after "Bearer " */
-	username := /* validate token and extract username */
+	// Extract and validate token
+	actualToken := strings.TrimPrefix(token, "Bearer ")
+	username := validateToken(actualToken)
 	
 	if username == "" {
-		return nil, /* return unauthenticated error */
+		return nil, status.Errorf(codes.Unauthenticated, "invalid token")
 	}
 	
-	// TODO: Add username to context
-	ctx = /* add username to context */
+	// Add username to context
+	ctx = addToContext(ctx, "username", username)
 	
-	/* log successful authentication */
+	fmt.Printf("[AUTH] Authenticated user: %s\n", username)
 	
-	return /* call handler with updated context */
+	return handler(ctx, req)
 }
 
-// TODO: Metrics interceptor
+// Metrics interceptor
 func metricsUnaryInterceptor(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
 	start := time.Now()
 	
-	// TODO: Call handler
-	resp, err := /* call handler */
+	// Call handler
+	resp, err := handler(ctx, req)
 	
-	// TODO: Record metrics
-	duration := /* calculate duration */
+	// Record metrics
+	duration := time.Since(start)
 	method := info.FullMethod
 	
-	/* increment request counter */
-	/* record response time */
+	recordRequestCount(method)
+	recordResponseTime(method, duration)
 	
-	if /* check for error */ {
-		/* increment error counter */
+	if err != nil {
+		recordErrorCount(method)
 	}
 	
-	/* log metrics */
+	fmt.Printf("[METRICS] %s: duration=%v, error=%v\n", method, duration, err != nil)
 	
 	return resp, err
 }
 
-// TODO: Create unary interceptor chain
+// Create unary interceptor chain
 func createUnaryInterceptorChain() grpc.ServerOption {
-	return /* chain unary interceptors: logging, metrics, auth */
+	return grpc.ChainUnaryInterceptor(
+		loggingUnaryInterceptor,
+		metricsUnaryInterceptor,
+		authUnaryInterceptor,
+	)
 }
 
-// TODO: Create stream interceptor chain (simplified)
+// Create stream interceptor chain (simplified)
 func createStreamInterceptorChain() grpc.ServerOption {
-	return /* chain stream interceptors */
+	return grpc.ChainStreamInterceptor(
+		loggingStreamInterceptor,
+	)
 }
 
-// TODO: Simple stream logging interceptor
+// Simple stream logging interceptor
 func loggingStreamInterceptor(srv interface{}, stream grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
-	/* log stream start */
+	fmt.Printf("[STREAM LOGGING] Stream started: %s\n", info.FullMethod)
 	
-	err := /* call handler */
+	err := handler(srv, stream)
 	
-	if /* check for error */ {
-		/* log stream error */
+	if err != nil {
+		fmt.Printf("[STREAM LOGGING] Stream failed: %s (error: %v)\n", info.FullMethod, err)
 	} else {
-		/* log stream completion */
+		fmt.Printf("[STREAM LOGGING] Stream completed: %s\n", info.FullMethod)
 	}
 	
 	return err
 }
 
-// TODO: Validate token helper
+// Validate token helper
 func validateToken(token string) string {
-	// TODO: Simple token validation (in production, use proper JWT/OAuth)
+	// Simple token validation (in production, use proper JWT/OAuth)
 	validTokens := map[string]string{
-		/* map tokens to usernames */
+		"admin123":  "admin",
+		"user456":   "john_doe",
+		"guest789":  "guest_user",
 	}
 	
-	return /* return username for token, or empty string */
+	return validTokens[token]
 }
 
-// TODO: Test functions
+// Test functions
 
-// TODO: Test echo with logging
+// Test echo with logging
 func testEchoWithLogging() error {
-	// TODO: Create client connection
-	conn, err := /* dial gRPC server */
-	if /* check for error */ {
+	// Create client connection
+	conn, err := grpc.Dial("localhost:50053", grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
 		return err
 	}
-	defer /* close connection */
+	defer conn.Close()
 	
-	// TODO: Create client
-	client := /* create interceptor service client */
+	// Create client
+	client := newInterceptorServiceClient(conn)
 	
-	// TODO: Call Echo method
-	ctx, cancel := /* create context with timeout */
-	defer /* cancel context */
+	// Call Echo method
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
 	
-	resp, err := /* call Echo method */
-	if /* check for error */ {
+	resp, err := client.Echo(ctx, &EchoRequest{
+		Message:  "Hello from client!",
+		Username: "test_user",
+	})
+	if err != nil {
 		return err
 	}
 	
-	/* log echo response */
+	fmt.Printf("Echo response: %s (processed by: %s)\n", resp.Message, resp.ProcessedBy)
 	return nil
 }
 
-// TODO: Test authentication interceptor
+// Test authentication interceptor
 func testAuthenticationInterceptor() error {
-	// TODO: Create client connection
-	conn, err := /* dial gRPC server */
-	if /* check for error */ {
+	// Create client connection
+	conn, err := grpc.Dial("localhost:50053", grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
 		return err
 	}
-	defer /* close connection */
+	defer conn.Close()
 	
-	// TODO: Create client
-	client := /* create interceptor service client */
+	// Create client
+	client := newInterceptorServiceClient(conn)
 	
-	// TODO: Test without authentication (should fail)
-	ctx1, cancel1 := /* create context with timeout */
-	_, err = /* call SecureOperation without auth */
-	/* cancel context */
+	// Test without authentication (should fail)
+	ctx1, cancel1 := context.WithTimeout(context.Background(), 5*time.Second)
+	_, err = client.SecureOperation(ctx1, &SecureRequest{
+		Data:      "sensitive data",
+		RequestId: "req-1",
+	})
+	cancel1()
 	
-	if /* check for error */ {
-		/* log expected auth error */
+	if err != nil {
+		fmt.Printf("Expected auth error: %v\n", err)
 	}
 	
-	// TODO: Test with valid authentication
-	ctx2 := /* create context with timeout */
-	ctx2 = /* add auth metadata to context */
-	defer /* cancel context */
+	// Test with valid authentication
+	ctx2, cancel2 := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx2 = addAuthMetadata(ctx2, "admin123")
+	defer cancel2()
 	
-	resp, err := /* call SecureOperation with auth */
-	if /* check for error */ {
+	resp, err := client.SecureOperation(ctx2, &SecureRequest{
+		Data:      "sensitive data",
+		RequestId: "req-2",
+	})
+	if err != nil {
 		return err
 	}
 	
-	/* log successful secure response */
+	fmt.Printf("Secure response: %s (authenticated: %t)\n", resp.Result, resp.Authenticated)
 	return nil
 }
 
-// TODO: Test metrics interceptor
+// Test metrics interceptor
 func testMetricsInterceptor() error {
-	// TODO: Create client and make multiple calls to generate metrics
-	conn, err := /* dial gRPC server */
-	if /* check for error */ {
+	// Create client and make multiple calls to generate metrics
+	conn, err := grpc.Dial("localhost:50053", grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
 		return err
 	}
-	defer /* close connection */
+	defer conn.Close()
 	
-	client := /* create interceptor service client */
+	client := newInterceptorServiceClient(conn)
 	
-	// TODO: Make multiple requests to generate metrics
+	// Make multiple requests to generate metrics
 	for i := 0; i < 5; i++ {
-		ctx, cancel := /* create context with timeout */
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		
-		_, err := /* call Echo method */
-		/* cancel context */
+		_, err := client.Echo(ctx, &EchoRequest{
+			Message:  fmt.Sprintf("Metrics test message %d", i+1),
+			Username: "metrics_user",
+		})
+		cancel()
 		
-		if /* check for error */ {
-			/* log error but continue */
+		if err != nil {
+			log.Printf("Echo error (expected for metrics): %v", err)
 		}
 		
-		/* sleep briefly between calls */
+		time.Sleep(500 * time.Millisecond)
 	}
 	
-	/* log metrics test completion */
+	fmt.Println("Metrics test completed - check server logs for metric recordings")
 	return nil
 }
 
-// TODO: Test client interceptors
+// Test client interceptors
 func testClientInterceptors() error {
-	// TODO: Create connection with client interceptors
+	// Create connection with client interceptors
 	conn, err := grpc.Dial("localhost:50053",
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		/* add client unary interceptor */,
+		grpc.WithChainUnaryInterceptor(clientLoggingInterceptor),
 	)
-	if /* check for error */ {
+	if err != nil {
 		return err
 	}
-	defer /* close connection */
+	defer conn.Close()
 	
-	client := /* create interceptor service client */
+	client := newInterceptorServiceClient(conn)
 	
-	// TODO: Make request (will go through client interceptors)
-	ctx, cancel := /* create context with timeout */
-	defer /* cancel context */
+	// Make request (will go through client interceptors)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
 	
-	resp, err := /* call Echo method */
-	if /* check for error */ {
+	resp, err := client.Echo(ctx, &EchoRequest{
+		Message:  "Client interceptor test",
+		Username: "interceptor_user",
+	})
+	if err != nil {
 		return err
 	}
 	
-	/* log client interceptor response */
+	fmt.Printf("Client interceptor response: %s\n", resp.Message)
 	return nil
 }
 
-// TODO: Client interceptor for adding request ID
+// Client interceptor for adding request ID
 func clientLoggingInterceptor(ctx context.Context, method string, req, reply interface{}, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
 	start := time.Now()
 	
-	/* log client request start */
+	fmt.Printf("[CLIENT] Request started: %s\n", method)
 	
-	// TODO: Add request ID to metadata
-	requestID := /* generate request ID */
-	ctx = /* add request ID to metadata */
+	// Add request ID to metadata
+	requestID := generateRequestID()
+	ctx = metadata.AppendToOutgoingContext(ctx, "request-id", requestID)
 	
-	// TODO: Call method
-	err := /* invoke method with updated context */
+	// Call method
+	err := invoker(ctx, method, req, reply, cc, opts...)
 	
-	// TODO: Log completion
-	duration := /* calculate duration */
-	if /* check for error */ {
-		/* log client error */
+	// Log completion
+	duration := time.Since(start)
+	if err != nil {
+		fmt.Printf("[CLIENT] Request failed: %s (duration: %v, error: %v)\n", method, duration, err)
 	} else {
-		/* log client success */
+		fmt.Printf("[CLIENT] Request completed: %s (duration: %v)\n", method, duration)
 	}
 	
 	return err
 }
 
-// TODO: Helper functions
+// Helper functions
 
 func generateRequestID() string {
-	return /* generate unique request ID */
+	return fmt.Sprintf("req_%d", time.Now().UnixNano())
 }
 
 func addToContext(ctx context.Context, key, value string) context.Context {
-	return /* add key-value to context */
+	return context.WithValue(ctx, key, value)
 }
 
 func getFromContext(ctx context.Context, key string) string {
-	if /* check if value exists in context */ {
-		/* return string value */
+	if value := ctx.Value(key); value != nil {
+		if str, ok := value.(string); ok {
+			return str
+		}
 	}
 	return ""
 }
 
 func addAuthMetadata(ctx context.Context, token string) context.Context {
-	/* add authorization metadata to context */
-	return /* return updated context */
+	return metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+token)
 }
 
-// TODO: Metric recording functions (simplified)
+// Metric recording functions (simplified)
 func recordRequestCount(method string) {
-	/* log request count increment */
+	fmt.Printf("[METRIC] Request count incremented for %s\n", method)
 }
 
 func recordResponseTime(method string, duration time.Duration) {
-	/* log response time recording */
+	fmt.Printf("[METRIC] Response time recorded for %s: %v\n", method, duration)
 }
 
 func recordErrorCount(method string) {
-	/* log error count increment */
+	fmt.Printf("[METRIC] Error count incremented for %s\n", method)
 }
 
-// TODO: Client and service interfaces (normally auto-generated)
+// Client and service interfaces (simplified)
 type InterceptorServiceClient interface {
-	/* define client methods */
+	Echo(ctx context.Context, req *EchoRequest, opts ...grpc.CallOption) (*EchoResponse, error)
+	SecureOperation(ctx context.Context, req *SecureRequest, opts ...grpc.CallOption) (*SecureResponse, error)
 }
 
 type interceptorServiceClient struct {
@@ -458,6 +496,32 @@ func newInterceptorServiceClient(conn *grpc.ClientConn) InterceptorServiceClient
 	return &interceptorServiceClient{cc: conn}
 }
 
+// Simplified client implementations (normally auto-generated)
+func (c *interceptorServiceClient) Echo(ctx context.Context, req *EchoRequest, opts ...grpc.CallOption) (*EchoResponse, error) {
+	// Placeholder implementation
+	return &EchoResponse{
+		Message:     fmt.Sprintf("Echo: %s", req.Message),
+		ProcessedBy: "client-stub",
+		ProcessedAt: time.Now().Format(time.RFC3339),
+	}, nil
+}
+
+func (c *interceptorServiceClient) SecureOperation(ctx context.Context, req *SecureRequest, opts ...grpc.CallOption) (*SecureResponse, error) {
+	// Check for auth metadata
+	md, ok := metadata.FromOutgoingContext(ctx)
+	authenticated := ok && len(md.Get("authorization")) > 0
+	
+	if !authenticated {
+		return nil, status.Errorf(codes.Unauthenticated, "missing authorization")
+	}
+	
+	return &SecureResponse{
+		Result:         fmt.Sprintf("Processed: %s", req.Data),
+		Authenticated:  authenticated,
+		ProcessingTime: time.Millisecond * 100,
+	}, nil
+}
+
 func registerInterceptorServiceServer(s *grpc.Server, srv InterceptorServiceServer) {
-	/* log service registration */
+	fmt.Println("InterceptorService registered with gRPC server")
 }

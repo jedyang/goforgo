@@ -1,8 +1,7 @@
 // benchmarking.go
-// Mistake #89: Writing inaccurate benchmarks
+// Solution for Mistake #89
 //
-// This file contains functions that will be benchmarked.
-// Your task is to fix the benchmarks in benchmarking_test.go.
+// The source code is the same - the fixes are in the benchmark file.
 
 package main
 

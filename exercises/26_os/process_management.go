@@ -1,4 +1,7 @@
-// process_management.go
+//go:build ignore
+// +build ignore
+
+// process_management.go - SOLUTION
 // Learn process management and system interaction
 
 package main
@@ -7,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"runtime"
 	"syscall"
 	"time"
@@ -15,34 +19,38 @@ import (
 func main() {
 	fmt.Println("=== Process Management ===")
 	
-	// TODO: Get current process information
-	pid := /* get current process ID */
-	ppid := /* get parent process ID */
+	// Get current process information
+	pid := os.Getpid()
+	ppid := os.Getppid()
 	
 	fmt.Printf("Current PID: %d\n", pid)
 	fmt.Printf("Parent PID: %d\n", ppid)
-	fmt.Printf("Process UID: %d\n", /* get process UID */)
-	fmt.Printf("Process GID: %d\n", /* get process GID */)
+	fmt.Printf("Process UID: %d\n", os.Getuid())
+	fmt.Printf("Process GID: %d\n", os.Getgid())
 	
-	// TODO: Get system information
-	fmt.Printf("Hostname: %s\n", /* get hostname */)
-	fmt.Printf("Working directory: %s\n", /* get working directory */)
-	fmt.Printf("User home directory: %s\n", /* get user home directory */)
+	// Get system information
+	hostname, _ := os.Hostname()
+	wd, _ := os.Getwd()
+	homeDir, _ := os.UserHomeDir()
+	
+	fmt.Printf("Hostname: %s\n", hostname)
+	fmt.Printf("Working directory: %s\n", wd)
+	fmt.Printf("User home directory: %s\n", homeDir)
 	
 	fmt.Println("\n=== Environment Variables ===")
 	
-	// TODO: Work with environment variables
-	fmt.Printf("PATH: %s\n", /* get PATH environment variable */)
-	fmt.Printf("HOME: %s\n", /* get HOME environment variable */)
+	// Work with environment variables
+	fmt.Printf("PATH: %s\n", os.Getenv("PATH"))
+	fmt.Printf("HOME: %s\n", os.Getenv("HOME"))
 	
-	// TODO: Set and get custom environment variable
-	/* set environment variable "GOFORGO_TEST" to "hello" */
-	testVar := /* get "GOFORGO_TEST" environment variable */
+	// Set and get custom environment variable
+	os.Setenv("GOFORGO_TEST", "hello")
+	testVar := os.Getenv("GOFORGO_TEST")
 	fmt.Printf("Custom var: %s\n", testVar)
 	
-	// TODO: List all environment variables
+	// List all environment variables
 	fmt.Println("\nAll environment variables:")
-	allEnv := /* get all environment variables */
+	allEnv := os.Environ()
 	for i, env := range allEnv {
 		if i < 5 { // Show first 5 only
 			fmt.Printf("  %s\n", env)
@@ -52,27 +60,36 @@ func main() {
 	
 	fmt.Println("\n=== Command Execution ===")
 	
-	// TODO: Execute simple command
+	// Execute simple command
 	if runtime.GOOS == "windows" {
-		/* execute "cmd /c echo Hello from Windows" */
+		exec.Command("cmd", "/c", "echo", "Hello from Windows").Run()
 	} else {
-		/* execute "echo Hello from Unix" */
+		exec.Command("echo", "Hello from Unix").Run()
 	}
 	
-	// TODO: Execute command with output capture
-	cmd := /* create command to run "date" (or "time /t" on Windows) */
-	output, err := /* run command and capture output */
+	// Execute command with output capture
+	var cmd *exec.Cmd
+	if runtime.GOOS == "windows" {
+		cmd = exec.Command("cmd", "/c", "time", "/t")
+	} else {
+		cmd = exec.Command("date")
+	}
+	output, err := cmd.Output()
 	if err != nil {
 		fmt.Printf("Command error: %v\n", err)
 	} else {
 		fmt.Printf("Command output: %s", output)
 	}
 	
-	// TODO: Execute command with custom environment
-	cmd = /* create command "env" (or "set" on Windows) */
+	// Execute command with custom environment
+	if runtime.GOOS == "windows" {
+		cmd = exec.Command("cmd", "/c", "set")
+	} else {
+		cmd = exec.Command("env")
+	}
 	cmd.Env = append(os.Environ(), "CUSTOM_VAR=custom_value")
 	
-	output, err = /* run command */
+	output, err = cmd.Output()
 	if err != nil {
 		fmt.Printf("Env command error: %v\n", err)
 	} else {
@@ -81,16 +98,16 @@ func main() {
 	
 	fmt.Println("\n=== Process Control ===")
 	
-	// TODO: Start a long-running process
+	// Start a long-running process
 	var longCmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		longCmd = /* create command "ping -n 10 127.0.0.1" */
+		longCmd = exec.Command("ping", "-n", "10", "127.0.0.1")
 	} else {
-		longCmd = /* create command "sleep 5" */
+		longCmd = exec.Command("sleep", "5")
 	}
 	
 	fmt.Println("Starting long-running process...")
-	err = /* start the command */
+	err = longCmd.Start()
 	if err != nil {
 		fmt.Printf("Failed to start process: %v\n", err)
 		return
@@ -98,10 +115,10 @@ func main() {
 	
 	fmt.Printf("Started process with PID: %d\n", longCmd.Process.Pid)
 	
-	// TODO: Wait for process with timeout
+	// Wait for process with timeout
 	done := make(chan error)
 	go func() {
-		/* wait for process to complete */
+		err := longCmd.Wait()
 		done <- err
 	}()
 	
@@ -114,21 +131,21 @@ func main() {
 		}
 	case <-time.After(3 * time.Second):
 		fmt.Println("Process taking too long, killing it...")
-		/* kill the process */
+		longCmd.Process.Kill()
 		fmt.Println("Process killed")
 	}
 	
 	fmt.Println("\n=== Signal Handling ===")
 	
-	// TODO: Handle signals (Unix-like systems only)
+	// Handle signals (Unix-like systems only)
 	if runtime.GOOS != "windows" {
 		fmt.Println("Setting up signal handlers...")
 		
-		/* create signal channel */
-		/* notify on SIGINT and SIGTERM */
+		sigChan := make(chan os.Signal, 1)
+		signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 		
 		go func() {
-			sig := /* receive from signal channel */
+			sig := <-sigChan
 			fmt.Printf("\nReceived signal: %v\n", sig)
 			fmt.Println("Performing cleanup...")
 			time.Sleep(1 * time.Second)

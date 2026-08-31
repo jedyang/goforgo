@@ -1,159 +1,272 @@
-// stack_queue.go
+//go:build ignore
+// +build ignore
+
+// stack_queue.go - SOLUTION
 // Learn Stack and Queue data structure implementations
 
 package main
 
 import (
-	"fmt"
 	"errors"
+	"fmt"
+	"strings"
 )
 
-// TODO: Stack implementation using slice
+// Stack implementation using slice
 type Stack struct {
-	// TODO: Define internal storage
+	items []int
 }
 
-// TODO: Implement Stack methods
+// Implement Stack methods
 func NewStack() *Stack {
-	// TODO: Create new stack
+	return &Stack{items: make([]int, 0)}
 }
 
 func (s *Stack) Push(value int) {
-	// TODO: Add element to top of stack
+	s.items = append(s.items, value)
 }
 
 func (s *Stack) Pop() (int, error) {
-	// TODO: Remove and return element from top of stack
+	if len(s.items) == 0 {
+		return 0, errors.New("stack is empty")
+	}
+	
+	index := len(s.items) - 1
+	value := s.items[index]
+	s.items = s.items[:index]
+	
+	return value, nil
 }
 
 func (s *Stack) Peek() (int, error) {
-	// TODO: Return top element without removing it
+	if len(s.items) == 0 {
+		return 0, errors.New("stack is empty")
+	}
+	
+	return s.items[len(s.items)-1], nil
 }
 
 func (s *Stack) IsEmpty() bool {
-	// TODO: Check if stack is empty
+	return len(s.items) == 0
 }
 
 func (s *Stack) Size() int {
-	// TODO: Return number of elements in stack
+	return len(s.items)
 }
 
 func (s *Stack) String() string {
-	// TODO: Return string representation of stack
+	if len(s.items) == 0 {
+		return "[]"
+	}
+	
+	strs := make([]string, len(s.items))
+	for i, v := range s.items {
+		strs[i] = fmt.Sprintf("%d", v)
+	}
+	
+	return "[" + strings.Join(strs, " ") + "] ← top"
 }
 
-// TODO: Queue implementation using slice
+// Queue implementation using slice
 type Queue struct {
-	// TODO: Define internal storage
+	items []int
 }
 
-// TODO: Implement Queue methods
+// Implement Queue methods
 func NewQueue() *Queue {
-	// TODO: Create new queue
+	return &Queue{items: make([]int, 0)}
 }
 
 func (q *Queue) Enqueue(value int) {
-	// TODO: Add element to rear of queue
+	q.items = append(q.items, value)
 }
 
 func (q *Queue) Dequeue() (int, error) {
-	// TODO: Remove and return element from front of queue
+	if len(q.items) == 0 {
+		return 0, errors.New("queue is empty")
+	}
+	
+	value := q.items[0]
+	q.items = q.items[1:]
+	
+	return value, nil
 }
 
 func (q *Queue) Front() (int, error) {
-	// TODO: Return front element without removing it
+	if len(q.items) == 0 {
+		return 0, errors.New("queue is empty")
+	}
+	
+	return q.items[0], nil
 }
 
 func (q *Queue) IsEmpty() bool {
-	// TODO: Check if queue is empty
+	return len(q.items) == 0
 }
 
 func (q *Queue) Size() int {
-	// TODO: Return number of elements in queue
+	return len(q.items)
 }
 
 func (q *Queue) String() string {
-	// TODO: Return string representation of queue
+	if len(q.items) == 0 {
+		return "[]"
+	}
+	
+	strs := make([]string, len(q.items))
+	for i, v := range q.items {
+		strs[i] = fmt.Sprintf("%d", v)
+	}
+	
+	return "front → [" + strings.Join(strs, " ") + "] ← rear"
 }
 
-// TODO: Circular Queue implementation with fixed size
+// Circular Queue implementation with fixed size
 type CircularQueue struct {
-	// TODO: Define internal storage and pointers
+	items    []int
+	front    int
+	rear     int
+	size     int
+	capacity int
 }
 
-// TODO: Implement Circular Queue methods
+// Implement Circular Queue methods
 func NewCircularQueue(capacity int) *CircularQueue {
-	// TODO: Create new circular queue with fixed capacity
+	return &CircularQueue{
+		items:    make([]int, capacity),
+		front:    0,
+		rear:     -1,
+		size:     0,
+		capacity: capacity,
+	}
 }
 
 func (cq *CircularQueue) Enqueue(value int) error {
-	// TODO: Add element, return error if full
+	if cq.IsFull() {
+		return errors.New("queue is full")
+	}
+	
+	cq.rear = (cq.rear + 1) % cq.capacity
+	cq.items[cq.rear] = value
+	cq.size++
+	
+	return nil
 }
 
 func (cq *CircularQueue) Dequeue() (int, error) {
-	// TODO: Remove element, return error if empty
+	if cq.IsEmpty() {
+		return 0, errors.New("queue is empty")
+	}
+	
+	value := cq.items[cq.front]
+	cq.front = (cq.front + 1) % cq.capacity
+	cq.size--
+	
+	return value, nil
 }
 
 func (cq *CircularQueue) IsFull() bool {
-	// TODO: Check if queue is full
+	return cq.size == cq.capacity
 }
 
 func (cq *CircularQueue) IsEmpty() bool {
-	// TODO: Check if queue is empty
+	return cq.size == 0
 }
 
 func (cq *CircularQueue) Size() int {
-	// TODO: Return current number of elements
+	return cq.size
 }
 
 func (cq *CircularQueue) String() string {
-	// TODO: Return string representation
+	if cq.IsEmpty() {
+		return "[]"
+	}
+	
+	strs := make([]string, cq.size)
+	for i := 0; i < cq.size; i++ {
+		index := (cq.front + i) % cq.capacity
+		strs[i] = fmt.Sprintf("%d", cq.items[index])
+	}
+	
+	return "[" + strings.Join(strs, " ") + "]"
 }
 
-// TODO: Deque (Double-ended queue) implementation
+// Deque (Double-ended queue) implementation
 type Deque struct {
-	// TODO: Define internal storage
+	items []int
 }
 
-// TODO: Implement Deque methods
+// Implement Deque methods
 func NewDeque() *Deque {
-	// TODO: Create new deque
+	return &Deque{items: make([]int, 0)}
 }
 
 func (d *Deque) PushFront(value int) {
-	// TODO: Add element to front
+	d.items = append([]int{value}, d.items...)
 }
 
 func (d *Deque) PushBack(value int) {
-	// TODO: Add element to back
+	d.items = append(d.items, value)
 }
 
 func (d *Deque) PopFront() (int, error) {
-	// TODO: Remove element from front
+	if len(d.items) == 0 {
+		return 0, errors.New("deque is empty")
+	}
+	
+	value := d.items[0]
+	d.items = d.items[1:]
+	
+	return value, nil
 }
 
 func (d *Deque) PopBack() (int, error) {
-	// TODO: Remove element from back
+	if len(d.items) == 0 {
+		return 0, errors.New("deque is empty")
+	}
+	
+	index := len(d.items) - 1
+	value := d.items[index]
+	d.items = d.items[:index]
+	
+	return value, nil
 }
 
 func (d *Deque) Front() (int, error) {
-	// TODO: Get front element without removing
+	if len(d.items) == 0 {
+		return 0, errors.New("deque is empty")
+	}
+	
+	return d.items[0], nil
 }
 
 func (d *Deque) Back() (int, error) {
-	// TODO: Get back element without removing
+	if len(d.items) == 0 {
+		return 0, errors.New("deque is empty")
+	}
+	
+	return d.items[len(d.items)-1], nil
 }
 
 func (d *Deque) IsEmpty() bool {
-	// TODO: Check if deque is empty
+	return len(d.items) == 0
 }
 
 func (d *Deque) Size() int {
-	// TODO: Return number of elements
+	return len(d.items)
 }
 
 func (d *Deque) String() string {
-	// TODO: Return string representation
+	if len(d.items) == 0 {
+		return "[]"
+	}
+	
+	strs := make([]string, len(d.items))
+	for i, v := range d.items {
+		strs[i] = fmt.Sprintf("%d", v)
+	}
+	
+	return "[" + strings.Join(strs, " ") + "]"
 }
 
 func main() {
@@ -161,138 +274,138 @@ func main() {
 	
 	fmt.Println("\n=== Stack Operations ===")
 	
-	// TODO: Test stack operations
-	stack := /* create new stack */
+	// Test stack operations
+	stack := NewStack()
 	
 	fmt.Printf("Empty stack: %s (size: %d, empty: %t)\n", 
 		stack.String(), stack.Size(), stack.IsEmpty())
 	
-	// TODO: Push elements
+	// Push elements
 	elements := []int{10, 20, 30, 40, 50}
 	fmt.Println("\nPushing elements:")
 	for _, elem := range elements {
-		/* push element */
+		stack.Push(elem)
 		fmt.Printf("Pushed %d: %s\n", elem, stack.String())
 	}
 	
-	// TODO: Peek at top element
-	if top, err := /* peek */; err == nil {
+	// Peek at top element
+	if top, err := stack.Peek(); err == nil {
 		fmt.Printf("Top element: %d\n", top)
 	}
 	
-	// TODO: Pop elements
+	// Pop elements
 	fmt.Println("\nPopping elements:")
 	for !stack.IsEmpty() {
-		if value, err := /* pop */; err == nil {
+		if value, err := stack.Pop(); err == nil {
 			fmt.Printf("Popped %d: %s\n", value, stack.String())
 		}
 	}
 	
-	// TODO: Try to pop from empty stack
+	// Try to pop from empty stack
 	if _, err := stack.Pop(); err != nil {
 		fmt.Printf("Pop from empty stack: %v\n", err)
 	}
 	
 	fmt.Println("\n=== Queue Operations ===")
 	
-	// TODO: Test queue operations
-	queue := /* create new queue */
+	// Test queue operations
+	queue := NewQueue()
 	
 	fmt.Printf("Empty queue: %s (size: %d, empty: %t)\n", 
 		queue.String(), queue.Size(), queue.IsEmpty())
 	
-	// TODO: Enqueue elements
+	// Enqueue elements
 	fmt.Println("\nEnqueuing elements:")
 	for _, elem := range elements {
-		/* enqueue element */
+		queue.Enqueue(elem)
 		fmt.Printf("Enqueued %d: %s\n", elem, queue.String())
 	}
 	
-	// TODO: Check front element
-	if front, err := /* get front */; err == nil {
+	// Check front element
+	if front, err := queue.Front(); err == nil {
 		fmt.Printf("Front element: %d\n", front)
 	}
 	
-	// TODO: Dequeue elements
+	// Dequeue elements
 	fmt.Println("\nDequeuing elements:")
 	for !queue.IsEmpty() {
-		if value, err := /* dequeue */; err == nil {
+		if value, err := queue.Dequeue(); err == nil {
 			fmt.Printf("Dequeued %d: %s\n", value, queue.String())
 		}
 	}
 	
 	fmt.Println("\n=== Circular Queue Operations ===")
 	
-	// TODO: Test circular queue with capacity 5
-	circularQueue := /* create circular queue with capacity 5 */
+	// Test circular queue with capacity 5
+	circularQueue := NewCircularQueue(5)
 	
 	fmt.Printf("Empty circular queue (capacity 5): %s\n", circularQueue.String())
 	
-	// TODO: Fill the circular queue
+	// Fill the circular queue
 	fmt.Println("\nFilling circular queue:")
 	for i := 1; i <= 5; i++ {
-		if err := /* enqueue i */; err == nil {
+		if err := circularQueue.Enqueue(i); err == nil {
 			fmt.Printf("Enqueued %d: %s (full: %t)\n", i, circularQueue.String(), circularQueue.IsFull())
 		}
 	}
 	
-	// TODO: Try to add to full queue
+	// Try to add to full queue
 	if err := circularQueue.Enqueue(6); err != nil {
 		fmt.Printf("Enqueue to full queue: %v\n", err)
 	}
 	
-	// TODO: Dequeue some elements and add new ones
+	// Dequeue some elements and add new ones
 	fmt.Println("\nDequeue 2 elements and add 2 new ones:")
-	/* dequeue 2 elements */
-	/* dequeue 2 elements */
+	circularQueue.Dequeue()
+	circularQueue.Dequeue()
 	
-	/* enqueue 6 */
-	/* enqueue 7 */
+	circularQueue.Enqueue(6)
+	circularQueue.Enqueue(7)
 	
 	fmt.Printf("After operations: %s\n", circularQueue.String())
 	
 	fmt.Println("\n=== Deque Operations ===")
 	
-	// TODO: Test deque operations
-	deque := /* create new deque */
+	// Test deque operations
+	deque := NewDeque()
 	
 	fmt.Printf("Empty deque: %s\n", deque.String())
 	
-	// TODO: Add elements to both ends
+	// Add elements to both ends
 	fmt.Println("\nAdding elements to both ends:")
-	/* push 10 to back */
+	deque.PushBack(10)
 	fmt.Printf("PushBack(10): %s\n", deque.String())
 	
-	/* push 5 to front */
+	deque.PushFront(5)
 	fmt.Printf("PushFront(5): %s\n", deque.String())
 	
-	/* push 20 to back */
+	deque.PushBack(20)
 	fmt.Printf("PushBack(20): %s\n", deque.String())
 	
-	/* push 1 to front */
+	deque.PushFront(1)
 	fmt.Printf("PushFront(1): %s\n", deque.String())
 	
-	// TODO: Check front and back elements
-	if front, err := /* get front */; err == nil {
+	// Check front and back elements
+	if front, err := deque.Front(); err == nil {
 		fmt.Printf("Front: %d\n", front)
 	}
-	if back, err := /* get back */; err == nil {
+	if back, err := deque.Back(); err == nil {
 		fmt.Printf("Back: %d\n", back)
 	}
 	
-	// TODO: Remove elements from both ends
+	// Remove elements from both ends
 	fmt.Println("\nRemoving elements from both ends:")
-	if value, err := /* pop front */; err == nil {
+	if value, err := deque.PopFront(); err == nil {
 		fmt.Printf("PopFront(): %d, remaining: %s\n", value, deque.String())
 	}
 	
-	if value, err := /* pop back */; err == nil {
+	if value, err := deque.PopBack(); err == nil {
 		fmt.Printf("PopBack(): %d, remaining: %s\n", value, deque.String())
 	}
 	
 	fmt.Println("\n=== Stack Applications: Balanced Parentheses ===")
 	
-	// TODO: Use stack to check balanced parentheses
+	// Use stack to check balanced parentheses
 	testStrings := []string{
 		"()",
 		"(())",
@@ -305,7 +418,7 @@ func main() {
 	
 	fmt.Println("Checking balanced parentheses:")
 	for _, s := range testStrings {
-		balanced := /* check if s has balanced parentheses */
+		balanced := checkBalancedParentheses(s)
 		status := "✓"
 		if !balanced {
 			status = "✗"
@@ -315,22 +428,46 @@ func main() {
 	
 	fmt.Println("\n=== Queue Applications: Level Order Traversal Simulation ===")
 	
-	// TODO: Simulate processing tasks in order
+	// Simulate processing tasks in order
 	tasks := []string{"Task1", "Task2", "Task3", "Task4", "Task5"}
 	
 	fmt.Println("Processing tasks in FIFO order:")
-	/* simulate task processing using queue */
+	simulateTaskProcessing(tasks)
 }
 
-// TODO: Implement utility functions
+// Implement utility functions
 
 func checkBalancedParentheses(s string) bool {
-	// TODO: Use stack to check balanced parentheses
-	// Push '(' onto stack, pop when seeing ')'
-	// Return true if stack is empty at end
+	stack := NewStack()
+	
+	for _, char := range s {
+		if char == '(' {
+			stack.Push(1) // Use 1 to represent '('
+		} else if char == ')' {
+			if _, err := stack.Pop(); err != nil {
+				return false // No matching '(' for this ')'
+			}
+		}
+	}
+	
+	return stack.IsEmpty() // Balanced if no unmatched '(' remain
 }
 
 func simulateTaskProcessing(tasks []string) {
-	// TODO: Use queue to simulate FIFO task processing
-	// Add all tasks to queue, then process them one by one
+	queue := []string{} // Simple string queue for demonstration
+	
+	// Add all tasks to queue
+	for _, task := range tasks {
+		queue = append(queue, task)
+		fmt.Printf("Added %s to queue\n", task)
+	}
+	
+	// Process tasks in FIFO order
+	for len(queue) > 0 {
+		task := queue[0]
+		queue = queue[1:]
+		fmt.Printf("Processing %s...\n", task)
+	}
+	
+	fmt.Println("All tasks processed!")
 }

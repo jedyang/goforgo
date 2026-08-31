@@ -1,4 +1,7 @@
-// json_basics.go
+//go:build ignore
+// +build ignore
+
+// json_basics.go - SOLUTION
 // Learn JSON encoding and decoding in Go
 
 package main
@@ -6,210 +9,170 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"time"
 )
 
-// TODO: Define Person struct with JSON tags
+// Person represents a person with JSON tags
 type Person struct {
-	// Add fields: Name (string), Age (int), Email (string), IsActive (bool), Birthday (time.Time), Tags ([]string)
-	// Use appropriate JSON tags: "name", "age", "email", "is_active", "birthday", "tags,omitempty"
+	Name     string    `json:"name"`
+	Age      int       `json:"age"`
+	Email    string    `json:"email"`
+	IsActive bool      `json:"is_active"`
+	Birthday time.Time `json:"birthday"`
+	Tags     []string  `json:"tags,omitempty"`
 }
 
-// TODO: Define Book struct with custom JSON field names
+// Book with custom JSON field names
 type Book struct {
-	// Add fields: ID (int), Title (string), Author (string), Price (float64), InStock (bool), Categories ([]string)
-	// Use JSON tags: "id", "title", "author", "price", "in_stock", "categories"
+	ID          int      `json:"id"`
+	Title       string   `json:"title"`
+	Author      string   `json:"author"`
+	Price       float64  `json:"price"`
+	InStock     bool     `json:"in_stock"`
+	Categories  []string `json:"categories"`
+	PublishedAt string   `json:"published_at"`
 }
 
 func main() {
-	fmt.Println("=== JSON Basics ===")
+	fmt.Println("=== JSON Encoding/Decoding ===")
 	
-	// Demonstrate struct to JSON
-	demonstrateMarshaling()
-	
-	// Demonstrate JSON to struct
-	demonstrateUnmarshaling()
-	
-	// Demonstrate working with maps
-	demonstrateMapJSON()
-	
-	// Demonstrate array/slice JSON
-	demonstrateArrayJSON()
-}
-
-func demonstrateMarshaling() {
-	fmt.Println("\n=== Marshaling (Go to JSON) ===")
-	
-	// TODO: Create a Person instance
+	// Create a person
 	person := Person{
-		// Fill in with sample data
-		// Name: "Alice Johnson", Age: 30, Email: "alice@example.com", etc.
+		Name:     "Alice Johnson",
+		Age:      30,
+		Email:    "alice@example.com",
+		IsActive: true,
+		Birthday: time.Date(1993, 5, 15, 0, 0, 0, 0, time.UTC),
+		Tags:     []string{"developer", "golang", "json"},
 	}
 	
-	// TODO: Marshal to JSON
-	jsonData, err := /* marshal person to JSON */
+	fmt.Printf("Original person: %+v\n", person)
+	
+	// Marshal to JSON (encode)
+	jsonData, err := json.Marshal(person)
 	if err != nil {
-		fmt.Printf("Error marshaling: %v\n", err)
-		return
+		log.Fatalf("Failed to marshal person: %v", err)
 	}
 	
-	fmt.Printf("Person as JSON: %s\n", jsonData)
+	fmt.Printf("JSON string: %s\n", string(jsonData))
 	
-	// TODO: Marshal with indentation for pretty printing
-	prettyJSON, err := /* marshal person with indent using 2 spaces */
+	// Marshal with indentation (pretty print)
+	prettyJSON, err := json.MarshalIndent(person, "", "  ")
 	if err != nil {
-		fmt.Printf("Error marshaling with indent: %v\n", err)
-		return
+		log.Fatalf("Failed to marshal with indent: %v", err)
 	}
 	
-	fmt.Printf("Pretty JSON:\n%s\n", prettyJSON)
+	fmt.Println("\nPretty JSON:")
+	fmt.Println(string(prettyJSON))
 	
-	// TODO: Marshal a Book
-	book := Book{
-		// Fill in with sample data
-	}
-	
-	bookJSON, err := /* marshal book to JSON */
+	// Unmarshal from JSON (decode)
+	var decodedPerson Person
+	err = json.Unmarshal(jsonData, &decodedPerson)
 	if err != nil {
-		fmt.Printf("Error marshaling book: %v\n", err)
-		return
+		log.Fatalf("Failed to unmarshal person: %v", err)
 	}
 	
-	fmt.Printf("Book as JSON: %s\n", bookJSON)
-}
-
-func demonstrateUnmarshaling() {
-	fmt.Println("\n=== Unmarshaling (JSON to Go) ===")
+	fmt.Printf("\nDecoded person: %+v\n", decodedPerson)
 	
-	// Sample JSON data
-	personJSON := `{
-		"name": "Bob Smith",
-		"age": 25,
-		"email": "bob@example.com",
-		"is_active": true,
-		"birthday": "1998-05-15T00:00:00Z",
-		"tags": ["developer", "golang", "backend"]
-	}`
-	
-	// TODO: Unmarshal JSON to Person struct
-	var person Person
-	err := /* unmarshal personJSON into person */
-	if err != nil {
-		fmt.Printf("Error unmarshaling: %v\n", err)
-		return
-	}
-	
-	fmt.Printf("Unmarshaled person: %+v\n", person)
-	fmt.Printf("Person name: %s\n", person.Name)
-	fmt.Printf("Person age: %d\n", person.Age)
-	fmt.Printf("Person tags: %v\n", person.Tags)
-	
-	// TODO: Handle malformed JSON
-	badJSON := `{"name": "Invalid", "age": "not a number"}`
-	var badPerson Person
-	err = /* try to unmarshal badJSON */
-	if err != nil {
-		fmt.Printf("Expected error with bad JSON: %v\n", err)
-	}
-}
-
-func demonstrateMapJSON() {
-	fmt.Println("\n=== Working with Maps and JSON ===")
-	
-	// TODO: Create a map and marshal to JSON
-	data := map[string]interface{}{
-		"message":   "Hello, JSON!",
-		"count":     42,
-		"active":    true,
-		"items":     []string{"apple", "banana", "orange"},
-		"timestamp": time.Now().Unix(),
-	}
-	
-	mapJSON, err := /* marshal data map to JSON with indent */
-	if err != nil {
-		fmt.Printf("Error marshaling map: %v\n", err)
-		return
-	}
-	
-	fmt.Printf("Map as JSON:\n%s\n", mapJSON)
-	
-	// TODO: Unmarshal JSON to map
+	// Working with raw JSON string
 	jsonString := `{
-		"service": "user-api",
-		"version": "1.2.3",
-		"port": 8080,
-		"features": ["auth", "logging", "metrics"],
-		"config": {
-			"debug": true,
-			"timeout": 30
-		}
+		"id": 1,
+		"title": "The Go Programming Language",
+		"author": "Alan Donovan and Brian Kernighan",
+		"price": 39.99,
+		"in_stock": true,
+		"categories": ["programming", "golang", "computer science"],
+		"published_at": "2015-11-16"
 	}`
 	
-	var result map[string]interface{}
-	err = /* unmarshal jsonString into result */
+	fmt.Println("\n=== Decoding Raw JSON ===")
+	fmt.Printf("Raw JSON string:\n%s\n", jsonString)
+	
+	var book Book
+	err = json.Unmarshal([]byte(jsonString), &book)
 	if err != nil {
-		fmt.Printf("Error unmarshaling to map: %v\n", err)
-		return
+		log.Fatalf("Failed to unmarshal book: %v", err)
 	}
 	
-	fmt.Printf("Unmarshaled map: %+v\n", result)
+	fmt.Printf("Decoded book: %+v\n", book)
 	
-	// TODO: Access nested values
-	if config, ok := result["config"].(map[string]interface{}); ok {
-		if debug, ok := config["debug"].(bool); ok {
-			fmt.Printf("Debug mode: %t\n", debug)
-		}
-	}
-}
-
-func demonstrateArrayJSON() {
-	fmt.Println("\n=== Working with Arrays/Slices ===")
+	// Working with map[string]interface{} for dynamic JSON
+	fmt.Println("\n=== Dynamic JSON with map[string]interface{} ===")
 	
-	// TODO: Create slice of structs
-	people := []Person{
-		// Add 2-3 sample Person instances
-	}
-	
-	// TODO: Marshal slice to JSON
-	arrayJSON, err := /* marshal people slice with indent */
+	var dynamicData map[string]interface{}
+	err = json.Unmarshal([]byte(jsonString), &dynamicData)
 	if err != nil {
-		fmt.Printf("Error marshaling array: %v\n", err)
-		return
+		log.Fatalf("Failed to unmarshal to map: %v", err)
 	}
 	
-	fmt.Printf("People array as JSON:\n%s\n", arrayJSON)
+	fmt.Printf("Dynamic data: %+v\n", dynamicData)
 	
-	// TODO: Unmarshal JSON array back to slice
-	var unmarshaledPeople []Person
-	err = /* unmarshal arrayJSON back to slice */
+	// Access dynamic fields
+	fmt.Printf("Title: %v\n", dynamicData["title"])
+	fmt.Printf("Price: %v\n", dynamicData["price"])
+	fmt.Printf("Categories: %v\n", dynamicData["categories"])
+	
+	// Working with slice of structs
+	fmt.Println("\n=== Array of JSON Objects ===")
+	
+	books := []Book{
+		{
+			ID:          1,
+			Title:       "The Go Programming Language",
+			Author:      "Alan Donovan",
+			Price:       39.99,
+			InStock:     true,
+			Categories:  []string{"programming", "golang"},
+			PublishedAt: "2015-11-16",
+		},
+		{
+			ID:          2,
+			Title:       "Clean Code",
+			Author:      "Robert Martin",
+			Price:       35.99,
+			InStock:     false,
+			Categories:  []string{"programming", "best practices"},
+			PublishedAt: "2008-08-11",
+		},
+	}
+	
+	// Marshal slice to JSON
+	booksJSON, err := json.MarshalIndent(books, "", "  ")
 	if err != nil {
-		fmt.Printf("Error unmarshaling array: %v\n", err)
-		return
+		log.Fatalf("Failed to marshal books: %v", err)
 	}
 	
-	fmt.Printf("Unmarshaled %d people:\n", len(unmarshaledPeople))
-	for i, person := range unmarshaledPeople {
-		fmt.Printf("  %d. %s (age %d)\n", i+1, person.Name, person.Age)
-	}
-}
-
-// TODO: Bonus function - demonstrate handling unknown fields
-func demonstrateUnknownFields() {
-	fmt.Println("\n=== Handling Unknown Fields ===")
+	fmt.Printf("Books JSON:\n%s\n", string(booksJSON))
 	
-	// JSON with extra fields not in our struct
-	jsonWithExtra := `{
-		"name": "Charlie Brown",
-		"age": 35,
-		"email": "charlie@example.com",
-		"is_active": true,
-		"birthday": "1988-01-01T00:00:00Z",
-		"unknown_field": "this will be ignored",
-		"extra_data": {"nested": "value"}
+	// Unmarshal back to slice
+	var decodedBooks []Book
+	err = json.Unmarshal(booksJSON, &decodedBooks)
+	if err != nil {
+		log.Fatalf("Failed to unmarshal books: %v", err)
+	}
+	
+	fmt.Printf("Decoded books count: %d\n", len(decodedBooks))
+	for i, book := range decodedBooks {
+		fmt.Printf("Book %d: %s by %s\n", i+1, book.Title, book.Author)
+	}
+	
+	// Handling JSON with missing fields
+	fmt.Println("\n=== Handling Missing Fields ===")
+	
+	incompleteJSON := `{
+		"name": "Bob Smith",
+		"age": 25
 	}`
 	
-	var person Person
-	/* unmarshal JSON - unknown fields will be ignored */
+	var incompletePerson Person
+	err = json.Unmarshal([]byte(incompleteJSON), &incompletePerson)
+	if err != nil {
+		log.Fatalf("Failed to unmarshal incomplete person: %v", err)
+	}
 	
-	fmt.Printf("Person (unknown fields ignored): %+v\n", person)
+	fmt.Printf("Incomplete person: %+v\n", incompletePerson)
+	fmt.Printf("Email (missing): '%s'\n", incompletePerson.Email)
+	fmt.Printf("IsActive (missing): %t\n", incompletePerson.IsActive)
+	fmt.Printf("Tags (omitempty): %v\n", incompletePerson.Tags)
 }

@@ -1,4 +1,4 @@
-// http_client.go
+// http_client.go - SOLUTION
 // Learn HTTP client operations in Go
 
 package main
@@ -22,107 +22,107 @@ type Post struct {
 func main() {
 	fmt.Println("=== Basic GET Request ===")
 	
-	// TODO: Make a GET request
-	resp, err := /* make GET request to "https://jsonplaceholder.typicode.com/posts/1" */
+	// Make a GET request
+	resp, err := http.Get("https://jsonplaceholder.typicode.com/posts/1")
 	if err != nil {
-		fmt.Printf("GET error: %v\\n", err)
+		fmt.Printf("GET error: %v\n", err)
 		return
 	}
 	defer resp.Body.Close()
 	
-	// TODO: Read response body
-	body, err := /* read all from resp.Body */
+	// Read response body
+	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		fmt.Printf("Read error: %v\\n", err)
+		fmt.Printf("Read error: %v\n", err)
 		return
 	}
 	
-	fmt.Printf("Status: %s\\n", resp.Status)
-	fmt.Printf("Response: %s\\n", body)
+	fmt.Printf("Status: %s\n", resp.Status)
+	fmt.Printf("Response: %s\n", body)
 	
-	// TODO: Decode JSON response
+	// Decode JSON response
 	var post Post
-	err = /* unmarshal body into post */
+	err = json.Unmarshal(body, &post)
 	if err != nil {
-		fmt.Printf("JSON decode error: %v\\n", err)
+		fmt.Printf("JSON decode error: %v\n", err)
 	} else {
-		fmt.Printf("Post: %+v\\n", post)
+		fmt.Printf("Post: %+v\n", post)
 	}
 	
-	fmt.Println("\\n=== POST Request with JSON ===")
+	fmt.Println("\n=== POST Request with JSON ===")
 	
-	// TODO: Create new post data
+	// Create new post data
 	newPost := Post{
 		UserID: 1,
 		Title:  "My New Post",
 		Body:   "This is the content of my new post.",
 	}
 	
-	// TODO: Marshal to JSON
-	jsonData, err := /* marshal newPost to JSON */
+	// Marshal to JSON
+	jsonData, err := json.Marshal(newPost)
 	if err != nil {
-		fmt.Printf("JSON marshal error: %v\\n", err)
+		fmt.Printf("JSON marshal error: %v\n", err)
 		return
 	}
 	
-	// TODO: Make POST request
-	resp, err = /* POST to "https://jsonplaceholder.typicode.com/posts" with jsonData */
+	// Make POST request
+	resp, err = http.Post("https://jsonplaceholder.typicode.com/posts", "application/json", bytes.NewBuffer(jsonData))
 	if err != nil {
-		fmt.Printf("POST error: %v\\n", err)
+		fmt.Printf("POST error: %v\n", err)
 		return
 	}
 	defer resp.Body.Close()
 	
-	// TODO: Read POST response
-	body, err = /* read response body */
+	// Read POST response
+	body, err = io.ReadAll(resp.Body)
 	if err != nil {
-		fmt.Printf("Read error: %v\\n", err)
+		fmt.Printf("Read error: %v\n", err)
 		return
 	}
 	
-	fmt.Printf("POST Status: %s\\n", resp.Status)
-	fmt.Printf("POST Response: %s\\n", body)
+	fmt.Printf("POST Status: %s\n", resp.Status)
+	fmt.Printf("POST Response: %s\n", body)
 	
-	fmt.Println("\\n=== Custom HTTP Client ===")
+	fmt.Println("\n=== Custom HTTP Client ===")
 	
-	// TODO: Create custom client with timeout
+	// Create custom client with timeout
 	client := &http.Client{
-		Timeout: /* set 10 second timeout */,
+		Timeout: 10 * time.Second,
 	}
 	
-	// TODO: Create request with custom headers
-	req, err := /* create new GET request to "https://jsonplaceholder.typicode.com/posts" */
+	// Create request with custom headers
+	req, err := http.NewRequest("GET", "https://jsonplaceholder.typicode.com/posts", nil)
 	if err != nil {
-		fmt.Printf("Request creation error: %v\\n", err)
+		fmt.Printf("Request creation error: %v\n", err)
 		return
 	}
 	
-	// TODO: Add custom headers
+	// Add custom headers
 	req.Header.Set("User-Agent", "GoForGo-Client/1.0")
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Custom-Header", "CustomValue")
 	
-	// TODO: Execute request with custom client
-	resp, err = /* execute request with client */
+	// Execute request with custom client
+	resp, err = client.Do(req)
 	if err != nil {
-		fmt.Printf("Custom client error: %v\\n", err)
+		fmt.Printf("Custom client error: %v\n", err)
 		return
 	}
 	defer resp.Body.Close()
 	
-	fmt.Printf("Custom client status: %s\\n", resp.Status)
+	fmt.Printf("Custom client status: %s\n", resp.Status)
 	
-	// TODO: Read response headers
+	// Read response headers
 	fmt.Println("Response headers:")
 	for name, values := range resp.Header {
 		for _, value := range values {
-			fmt.Printf("  %s: %s\\n", name, value)
+			fmt.Printf("  %s: %s\n", name, value)
 		}
 	}
 	
-	fmt.Println("\\n=== Multiple Requests ===")
+	fmt.Println("\n=== Multiple Requests ===")
 	
-	// TODO: Make multiple concurrent requests
+	// Make multiple concurrent requests
 	urls := []string{
 		"https://jsonplaceholder.typicode.com/posts/1",
 		"https://jsonplaceholder.typicode.com/posts/2",
@@ -133,7 +133,7 @@ func main() {
 	results := make(chan string, len(urls))
 	errors := make(chan error, len(urls))
 	
-	// TODO: Start concurrent requests
+	// Start concurrent requests
 	for i, url := range urls {
 		go func(id int, url string) {
 			// Make request and send result to channel
@@ -160,13 +160,13 @@ func main() {
 		}(i, url)
 	}
 	
-	// TODO: Collect results
+	// Collect results
 	for i := 0; i < len(urls); i++ {
 		select {
 		case result := <-results:
-			fmt.Printf("Success: %s\\n", result)
+			fmt.Printf("Success: %s\n", result)
 		case err := <-errors:
-			fmt.Printf("Error: %v\\n", err)
+			fmt.Printf("Error: %v\n", err)
 		case <-time.After(5 * time.Second):
 			fmt.Println("Timeout waiting for response")
 		}

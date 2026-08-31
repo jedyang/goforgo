@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 // statistics.go
 // Learn statistical calculations and data analysis in Go
 
@@ -19,87 +22,87 @@ func main() {
 	
 	fmt.Println("=== Measures of Central Tendency ===")
 	
-	// TODO: Calculate mean for each dataset
-	mean1 := /* calculate mean of dataset1 */
-	mean2 := /* calculate mean of dataset2 */
-	mean3 := /* calculate mean of dataset3 */
+	// Calculate mean for each dataset
+	mean1 := calculateMean(dataset1)
+	mean2 := calculateMean(dataset2)
+	mean3 := calculateMean(dataset3)
 	
 	fmt.Printf("Dataset 1 mean: %.2f\n", mean1)
 	fmt.Printf("Dataset 2 mean: %.2f\n", mean2)
 	fmt.Printf("Dataset 3 mean: %.2f\n", mean3)
 	
-	// TODO: Calculate median for each dataset
-	median1 := /* calculate median of dataset1 */
-	median2 := /* calculate median of dataset2 */
-	median3 := /* calculate median of dataset3 */
+	// Calculate median for each dataset
+	median1 := calculateMedian(dataset1)
+	median2 := calculateMedian(dataset2)
+	median3 := calculateMedian(dataset3)
 	
 	fmt.Printf("Dataset 1 median: %.2f\n", median1)
 	fmt.Printf("Dataset 2 median: %.2f\n", median2)
 	fmt.Printf("Dataset 3 median: %.2f\n", median3)
 	
-	// TODO: Calculate mode for integer dataset
+	// Calculate mode for integer dataset
 	intData := []int{1, 2, 2, 3, 3, 3, 4, 4, 5}
-	mode := /* calculate mode of intData */
+	mode := calculateMode(intData)
 	fmt.Printf("Mode of %v: %d\n", intData, mode)
 	
 	fmt.Println("\n=== Measures of Spread ===")
 	
-	// TODO: Calculate variance and standard deviation
-	variance1 := /* calculate variance of dataset1 */
-	stddev1 := /* calculate standard deviation of dataset1 */
+	// Calculate variance and standard deviation
+	variance1 := calculateVariance(dataset1)
+	stddev1 := calculateStdDev(dataset1)
 	
 	fmt.Printf("Dataset 1 variance: %.2f\n", variance1)
 	fmt.Printf("Dataset 1 standard deviation: %.2f\n", stddev1)
 	
-	// TODO: Calculate range
-	range1 := /* calculate range of dataset1 */
+	// Calculate range
+	range1 := calculateRange(dataset1)
 	fmt.Printf("Dataset 1 range: %.2f\n", range1)
 	
 	fmt.Println("\n=== Percentiles and Quartiles ===")
 	
-	// TODO: Calculate percentiles
+	// Calculate percentiles
 	percentiles := []float64{25, 50, 75, 90, 95}
 	fmt.Println("Percentiles for dataset2:")
 	for _, p := range percentiles {
-		value := /* calculate percentile p for dataset2 */
+		value := calculatePercentile(dataset2, p)
 		fmt.Printf("  %g%%: %.2f\n", p, value)
 	}
 	
-	// TODO: Calculate quartiles
-	q1 := /* calculate first quartile (25th percentile) */
-	q2 := /* calculate second quartile (50th percentile) */
-	q3 := /* calculate third quartile (75th percentile) */
+	// Calculate quartiles
+	q1 := calculatePercentile(dataset2, 25)
+	q2 := calculatePercentile(dataset2, 50)
+	q3 := calculatePercentile(dataset2, 75)
 	
 	fmt.Printf("Quartiles: Q1=%.2f, Q2=%.2f, Q3=%.2f\n", q1, q2, q3)
 	
-	// TODO: Calculate IQR
-	iqr := /* calculate interquartile range */
+	// Calculate IQR
+	iqr := q3 - q1
 	fmt.Printf("Interquartile Range (IQR): %.2f\n", iqr)
 	
 	fmt.Println("\n=== Correlation and Covariance ===")
 	
-	// TODO: Calculate correlation between two datasets
+	// Calculate correlation between two datasets
 	x := []float64{1, 2, 3, 4, 5}
 	y := []float64{2, 4, 6, 8, 10}
 	
-	correlation := /* calculate correlation between x and y */
+	correlation := calculateCorrelation(x, y)
 	fmt.Printf("Correlation between x and y: %.2f\n", correlation)
 	
-	// TODO: Calculate covariance
-	covariance := /* calculate covariance between x and y */
+	// Calculate covariance
+	covariance := calculateCovariance(x, y)
 	fmt.Printf("Covariance between x and y: %.2f\n", covariance)
 	
 	fmt.Println("\n=== Frequency Analysis ===")
 	
-	// TODO: Create frequency distribution
-	frequencies := /* calculate frequencies for intData */
+	// Create frequency distribution
+	frequencies := calculateFrequencies(intData)
 	fmt.Println("Frequency distribution:")
 	for value, freq := range frequencies {
 		fmt.Printf("  %d: %d times\n", value, freq)
 	}
 }
 
-// TODO: Implement mean calculation
+// Implement mean calculation
 func calculateMean(data []float64) float64 {
 	if len(data) == 0 {
 		return 0
@@ -107,81 +110,82 @@ func calculateMean(data []float64) float64 {
 	
 	sum := 0.0
 	for _, value := range data {
-		/* add value to sum */
+		sum += value
 	}
 	
-	return /* return mean */
+	return sum / float64(len(data))
 }
 
-// TODO: Implement median calculation
+// Implement median calculation
 func calculateMedian(data []float64) float64 {
 	if len(data) == 0 {
 		return 0
 	}
 	
-	// TODO: Sort data
+	// Sort data
 	sorted := make([]float64, len(data))
 	copy(sorted, data)
-	/* sort the data */
+	sort.Float64s(sorted)
 	
 	n := len(sorted)
 	if n%2 == 0 {
 		// Even number of elements
-		return /* return average of two middle elements */
+		return (sorted[n/2-1] + sorted[n/2]) / 2
 	} else {
 		// Odd number of elements
-		return /* return middle element */
+		return sorted[n/2]
 	}
 }
 
-// TODO: Implement mode calculation for integers
+// Implement mode calculation for integers
 func calculateMode(data []int) int {
 	if len(data) == 0 {
 		return 0
 	}
 	
-	// TODO: Count frequencies
+	// Count frequencies
 	frequency := make(map[int]int)
 	for _, value := range data {
-		/* increment frequency count */
+		frequency[value]++
 	}
 	
-	// TODO: Find mode
+	// Find mode
 	maxFreq := 0
 	mode := data[0]
 	for value, freq := range frequency {
 		if freq > maxFreq {
-			/* update maxFreq and mode */
+			maxFreq = freq
+			mode = value
 		}
 	}
 	
 	return mode
 }
 
-// TODO: Implement variance calculation
+// Implement variance calculation
 func calculateVariance(data []float64) float64 {
 	if len(data) <= 1 {
 		return 0
 	}
 	
-	mean := /* calculate mean */
+	mean := calculateMean(data)
 	sumSquares := 0.0
 	
 	for _, value := range data {
 		diff := value - mean
-		/* add squared difference to sumSquares */
+		sumSquares += diff * diff
 	}
 	
-	return /* return variance (sample variance: divide by n-1) */
+	return sumSquares / float64(len(data)-1)
 }
 
-// TODO: Implement standard deviation calculation
+// Implement standard deviation calculation
 func calculateStdDev(data []float64) float64 {
-	variance := /* calculate variance */
-	return /* return square root of variance */
+	variance := calculateVariance(data)
+	return math.Sqrt(variance)
 }
 
-// TODO: Implement range calculation
+// Implement range calculation
 func calculateRange(data []float64) float64 {
 	if len(data) == 0 {
 		return 0
@@ -191,29 +195,29 @@ func calculateRange(data []float64) float64 {
 	max := data[0]
 	
 	for _, value := range data {
-		if /* value < min */ {
+		if value < min {
 			min = value
 		}
-		if /* value > max */ {
+		if value > max {
 			max = value
 		}
 	}
 	
-	return /* return range */
+	return max - min
 }
 
-// TODO: Implement percentile calculation
+// Implement percentile calculation
 func calculatePercentile(data []float64, percentile float64) float64 {
 	if len(data) == 0 {
 		return 0
 	}
 	
-	// TODO: Sort data
+	// Sort data
 	sorted := make([]float64, len(data))
 	copy(sorted, data)
-	/* sort the data */
+	sort.Float64s(sorted)
 	
-	// TODO: Calculate index
+	// Calculate index
 	index := (percentile / 100.0) * float64(len(sorted)-1)
 	
 	if index == float64(int(index)) {
@@ -225,18 +229,18 @@ func calculatePercentile(data []float64, percentile float64) float64 {
 		upper := int(math.Ceil(index))
 		weight := index - float64(lower)
 		
-		return /* interpolated value */
+		return sorted[lower]*(1-weight) + sorted[upper]*weight
 	}
 }
 
-// TODO: Implement correlation calculation
+// Implement correlation calculation
 func calculateCorrelation(x, y []float64) float64 {
 	if len(x) != len(y) || len(x) == 0 {
 		return 0
 	}
 	
-	meanX := /* calculate mean of x */
-	meanY := /* calculate mean of y */
+	meanX := calculateMean(x)
+	meanY := calculateMean(y)
 	
 	numerator := 0.0
 	sumXSquares := 0.0
@@ -246,44 +250,43 @@ func calculateCorrelation(x, y []float64) float64 {
 		diffX := x[i] - meanX
 		diffY := y[i] - meanY
 		
-		/* update numerator and sum of squares */
 		numerator += diffX * diffY
 		sumXSquares += diffX * diffX
 		sumYSquares += diffY * diffY
 	}
 	
-	denominator := /* calculate denominator */
+	denominator := math.Sqrt(sumXSquares * sumYSquares)
 	
 	if denominator == 0 {
 		return 0
 	}
 	
-	return /* return correlation coefficient */
+	return numerator / denominator
 }
 
-// TODO: Implement covariance calculation
+// Implement covariance calculation
 func calculateCovariance(x, y []float64) float64 {
 	if len(x) != len(y) || len(x) <= 1 {
 		return 0
 	}
 	
-	meanX := /* calculate mean of x */
-	meanY := /* calculate mean of y */
+	meanX := calculateMean(x)
+	meanY := calculateMean(y)
 	
 	sum := 0.0
 	for i := 0; i < len(x); i++ {
-		/* add (x[i] - meanX) * (y[i] - meanY) to sum */
+		sum += (x[i] - meanX) * (y[i] - meanY)
 	}
 	
-	return /* return sample covariance (divide by n-1) */
+	return sum / float64(len(x)-1)
 }
 
-// TODO: Implement frequency calculation
+// Implement frequency calculation
 func calculateFrequencies(data []int) map[int]int {
 	frequencies := make(map[int]int)
 	
 	for _, value := range data {
-		/* increment frequency for value */
+		frequencies[value]++
 	}
 	
 	return frequencies

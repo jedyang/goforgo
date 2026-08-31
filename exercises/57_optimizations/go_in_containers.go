@@ -1,17 +1,8 @@
-// go_in_containers.go
-// Understand GOMAXPROCS behavior in containerized environments.
-//
-// When a Go program runs inside a container (Docker, Kubernetes), the
-// runtime.NumCPU() function returns the HOST machine's CPU count, not the
-// container's CPU limit. This means GOMAXPROCS defaults to the host CPU count,
-// which can cause excessive goroutine scheduling overhead when the container
-// is limited to fewer cores.
-//
-// For example, a container limited to 2 CPUs on a 64-core host will set
-// GOMAXPROCS=64, creating 64 OS threads competing for 2 actual CPU cores.
-//
-// Fix this program to properly detect and set GOMAXPROCS based on container
-// CPU limits, or a reasonable fallback.
+//go:build ignore
+// +build ignore
+
+// go_in_containers.go - SOLUTION
+// Proper container-aware GOMAXPROCS setting implemented.
 
 package main
 
@@ -25,13 +16,8 @@ import (
 	"time"
 )
 
-// detectContainerCPULimit attempts to read the CPU limit from the
-// container's cgroup filesystem. In cgroups v2 (modern Linux/Docker),
-// the limit is in /sys/fs/cgroup/cpu.max.
-//
-// Returns the detected limit, or 0 if not in a container or unreadable.
 func detectContainerCPULimit() int {
-	// Try cgroups v2 (modern containers)
+	// Try cgroups v2
 	data, err := os.ReadFile("/sys/fs/cgroup/cpu.max")
 	if err == nil {
 		parts := strings.Fields(string(data))
@@ -48,7 +34,7 @@ func detectContainerCPULimit() int {
 		}
 	}
 
-	// Try cgroups v1 (older containers)
+	// Try cgroups v1
 	quotaData, err := os.ReadFile("/sys/fs/cgroup/cpu/cpu.cfs_quota_us")
 	if err == nil {
 		periodData, err := os.ReadFile("/sys/fs/cgroup/cpu/cpu.cfs_period_us")
@@ -68,29 +54,29 @@ func detectContainerCPULimit() int {
 	return 0
 }
 
-// setContainerAwareGOMAXPROCS sets GOMAXPROCS appropriately.
-// TODO: This function currently does nothing. Fix it to:
-// 1. Check if there's an explicit GOMAXPROCS environment variable set
-// 2. Try to detect the container CPU limit using detectContainerCPULimit()
-// 3. Fall back to runtime.NumCPU() if not in a container
-// 4. Actually call runtime.GOMAXPROCS() with the determined value
+// setContainerAwareGOMAXPROCS sets GOMAXPROCS with proper container awareness.
+// Fixed: checks env var first, then container limit, then falls back to NumCPU.
 func setContainerAwareGOMAXPROCS() int {
-	// FIX: Check for explicit GOMAXPROCS environment variable first.
-	// If the user set GOMAXPROCS explicitly, respect that.
+	// 1. Respect explicit GOMAXPROCS environment variable
+	if envVal := os.Getenv("GOMAXPROCS"); envVal != "" {
+		if n, err := strconv.Atoi(envVal); err == nil && n > 0 {
+			runtime.GOMAXPROCS(n)
+			return n
+		}
+	}
 
-	// FIX: Try container detection. If detectContainerCPULimit() returns
-	// a positive number, use that value.
+	// 2. Try container CPU limit detection
+	if limit := detectContainerCPULimit(); limit > 0 {
+		runtime.GOMAXPROCS(limit)
+		return limit
+	}
 
-	// FIX: Fall back to runtime.NumCPU() if we're not in a container.
-
-	// FIX: Call runtime.GOMAXPROCS(cpus) with the determined value
-	// and return the value that was set.
-
-	return runtime.NumCPU() // This is the WRONG default for containers
+	// 3. Fall back to host CPU count (appropriate for non-container environments)
+	cpus := runtime.NumCPU()
+	runtime.GOMAXPROCS(cpus)
+	return cpus
 }
 
-// simulateWorkload runs a parallel workload and measures how it performs
-// with the current GOMAXPROCS setting.
 func simulateWorkload(workers int) time.Duration {
 	var wg sync.WaitGroup
 	wg.Add(workers)
@@ -99,7 +85,6 @@ func simulateWorkload(workers int) time.Duration {
 	for i := 0; i < workers; i++ {
 		go func() {
 			defer wg.Done()
-			// Simulate CPU-bound work
 			sum := 0
 			for j := 0; j < 1_000_000; j++ {
 				sum += j
@@ -114,12 +99,10 @@ func simulateWorkload(workers int) time.Duration {
 func main() {
 	fmt.Println("=== GOMAXPROCS in Containers ===")
 
-	// Show the problem: runtime.NumCPU() returns host CPU count
 	fmt.Println("\n--- Host vs Container CPU Detection ---")
 	fmt.Printf("runtime.NumCPU() reports: %d CPUs\n", runtime.NumCPU())
 	fmt.Printf("Current GOMAXPROCS:       %d\n", runtime.GOMAXPROCS(0))
 
-	// Detect container limits
 	containerLimit := detectContainerCPULimit()
 	if containerLimit > 0 {
 		fmt.Printf("Container CPU limit:      %d CPUs\n", containerLimit)
@@ -127,7 +110,6 @@ func main() {
 		fmt.Println("Container CPU limit:      not detected (not in container or no limit)")
 	}
 
-	// Check for environment variable
 	envGOMAXPROCS := os.Getenv("GOMAXPROCS")
 	if envGOMAXPROCS != "" {
 		fmt.Printf("GOMAXPROCS env var:       %s\n", envGOMAXPROCS)
@@ -135,26 +117,21 @@ func main() {
 		fmt.Println("GOMAXPROCS env var:       not set")
 	}
 
-	// Set container-aware GOMAXPROCS
 	fmt.Println("\n--- Setting Container-Aware GOMAXPROCS ---")
 	effectiveCPUs := setContainerAwareGOMAXPROCS()
 	fmt.Printf("Effective GOMAXPROCS:     %d\n", effectiveCPUs)
 	fmt.Printf("Actual GOMAXPROCS:        %d\n", runtime.GOMAXPROCS(0))
 
-	// Demonstrate workload with different GOMAXPROCS values
 	fmt.Println("\n--- Workload Performance ---")
 
-	// Test with GOMAXPROCS=1
 	runtime.GOMAXPROCS(1)
 	time1 := simulateWorkload(4)
 	fmt.Printf("GOMAXPROCS=1:  4 workers took %v\n", time1)
 
-	// Test with GOMAXPROCS=2
 	runtime.GOMAXPROCS(2)
 	time2 := simulateWorkload(4)
 	fmt.Printf("GOMAXPROCS=2:  4 workers took %v\n", time2)
 
-	// Test with effective GOMAXPROCS
 	runtime.GOMAXPROCS(effectiveCPUs)
 	timeN := simulateWorkload(4)
 	fmt.Printf("GOMAXPROCS=%d: 4 workers took %v\n", effectiveCPUs, timeN)

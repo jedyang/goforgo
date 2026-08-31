@@ -5,74 +5,88 @@ import (
 	"reflect"
 )
 
-// 100 Go Mistakes #29: Comparing Values Incorrectly
+// 100 Go Mistakes #29: Comparing Values Incorrectly (Solution)
 //
-// This exercise covers comparison pitfalls in Go:
-// 1. == cannot compare slices, maps, or structs with uncomparable fields
-// 2. reflect.DeepEqual has gotchas (nil vs empty slice, performance)
-// 3. When to use custom comparison functions
-//
-// FIX the comparison functions so all tests pass.
+// Fixed:
+// 1. Use reflect.DeepEqual for structs with slices/maps
+// 2. Custom comparison for nil-vs-empty equivalence
+// 3. Manual loop comparison for simple slices (faster than reflect)
 
-// User is a struct with comparable fields only.
 type User struct {
 	Name  string
 	Email string
 	Age   int
 }
 
-// Team has a slice field, making it uncomparable with ==.
 type Team struct {
 	Name    string
 	Members []string
 	Scores  map[string]int
 }
 
-// Config has a nested uncomparable field.
 type Config struct {
 	Version int
 	Tags    []string
 	Options map[string]string
 }
 
-// compareUsers tries to compare two Users.
 func compareUsers(a, b User) bool {
-	// This works because all fields of User are comparable.
 	return a == b
 }
 
-// compareTeams tries to compare two Teams.
 func compareTeams(a, b Team) bool {
-	// FIX: Slices and maps are not comparable with ==.
-	// This won't even compile!
-	// Use reflect.DeepEqual or write a custom comparison.
-	// But beware: reflect.DeepEqual treats nil and empty slices as different!
+	// Fixed: Use reflect.DeepEqual for structs with uncomparable fields.
+	// This handles slice and map comparison correctly.
 	return reflect.DeepEqual(a, b)
 }
 
-// compareConfigs compares two Configs, treating nil and empty
-// slices/maps as equivalent (unlike reflect.DeepEqual).
+// Fixed: Custom comparison that treats nil and empty as equivalent.
 func compareConfigs(a, b Config) bool {
-	// FIX: reflect.DeepEqual considers nil slice != empty slice,
-	// and nil map != empty map. For Config comparison, we want
-	// nil and empty to be treated the same.
-	// Write a custom comparison function instead.
-	return reflect.DeepEqual(a, b)
+	if a.Version != b.Version {
+		return false
+	}
+
+	// Compare Tags: treat nil and empty as equivalent
+	if len(a.Tags) != len(b.Tags) {
+		return false
+	}
+	for i := range a.Tags {
+		if a.Tags[i] != b.Tags[i] {
+			return false
+		}
+	}
+
+	// Compare Options: treat nil and empty as equivalent
+	if len(a.Options) != len(b.Options) {
+		return false
+	}
+	for k, v := range a.Options {
+		if bv, ok := b.Options[k]; !ok || v != bv {
+			return false
+		}
+	}
+
+	return true
 }
 
-// compareSlices demonstrates slice comparison.
+// Fixed: Manual loop comparison for slices.
+// This is faster than reflect.DeepEqual and more explicit.
 func compareSlices(a, b []int) bool {
-	// FIX: Slices cannot be compared with ==.
-	// reflect.DeepEqual works but is slow.
-	// For simple slices, a manual loop is faster and clearer.
-	return reflect.DeepEqual(a, b)
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func main() {
 	fmt.Println("=== Comparing Values ===")
 	fmt.Println()
 
-	// Test 1: Struct comparison (works with ==)
 	fmt.Println("--- Comparable Structs ---")
 	u1 := User{Name: "Alice", Email: "alice@example.com", Age: 30}
 	u2 := User{Name: "Alice", Email: "alice@example.com", Age: 30}
@@ -81,7 +95,6 @@ func main() {
 	fmt.Printf("u1 == u3: %v (expected: false)\n", compareUsers(u1, u3))
 	fmt.Println()
 
-	// Test 2: Struct with slices
 	fmt.Println("--- Structs with Slices ---")
 	t1 := Team{Name: "Alpha", Members: []string{"Alice", "Bob"}, Scores: map[string]int{"Alice": 10}}
 	t2 := Team{Name: "Alpha", Members: []string{"Alice", "Bob"}, Scores: map[string]int{"Alice": 10}}
@@ -90,7 +103,6 @@ func main() {
 	fmt.Printf("t1 == t3: %v (expected: false)\n", compareTeams(t1, t3))
 	fmt.Println()
 
-	// Test 3: nil vs empty equivalence
 	fmt.Println("--- Nil vs Empty Equivalence ---")
 	c1 := Config{Version: 1, Tags: nil, Options: nil}
 	c2 := Config{Version: 1, Tags: []string{}, Options: map[string]string{}}
@@ -99,7 +111,6 @@ func main() {
 	fmt.Printf("c1 == c3 (different version): %v (expected: false)\n", compareConfigs(c1, c3))
 	fmt.Println()
 
-	// Test 4: Slice comparison
 	fmt.Println("--- Slice Comparison ---")
 	s1 := []int{1, 2, 3}
 	s2 := []int{1, 2, 3}

@@ -1,19 +1,8 @@
-// inlining_diagnostics.go
-// Understand function inlining and use runtime diagnostics in Go.
-//
-// This exercise covers two optimization concepts:
-//
-// 1. Function inlining: The Go compiler can inline small functions directly
-//    into their callers, eliminating function call overhead. Functions that
-//    are too complex (too many AST nodes) won't be inlined. Keeping hot-path
-//    functions small and simple enables inlining.
-//
-// 2. Runtime diagnostics: Go provides runtime tools to inspect goroutine
-//    counts, memory statistics, and CPU profiling. Understanding these
-//    tools helps identify performance bottlenecks.
-//
-// Fix the code so the inlineable function is actually simple enough to
-// inline, and add proper diagnostic output using runtime facilities.
+//go:build ignore
+// +build ignore
+
+// inlining_diagnostics.go - SOLUTION
+// Functions simplified for inlining, full runtime diagnostics added.
 
 package main
 
@@ -22,14 +11,10 @@ import (
 	"runtime"
 )
 
-// addSimple is a function that should be easily inlineable.
-// Small leaf functions with no complex control flow get inlined by the compiler.
 func addSimple(a, b int) int {
 	return a + b
 }
 
-// processComplex is too complex to be inlined. It has too many operations
-// and control flow branches for the compiler's inlining budget.
 func processComplex(values []int) int {
 	total := 0
 	for _, v := range values {
@@ -47,41 +32,21 @@ func processComplex(values []int) int {
 	return total
 }
 
-// multiplyInlineable should be a simple, inlineable function.
-// TODO: This function is currently too complex to be inlined.
-// Simplify it to just perform: a * b (remove all the unnecessary checks).
+// multiplyInlineable simplified to a single expression.
+// Fixed: Go's * operator handles all sign combinations correctly.
 func multiplyInlineable(a, b int) int {
-	result := 0
-	if a == 0 || b == 0 {
-		return 0
-	}
-	if a < 0 && b < 0 {
-		result = (-a) * (-b)
-	} else if a < 0 {
-		result = -((-a) * b)
-	} else if b < 0 {
-		result = -(a * (-b))
-	} else {
-		result = a * b
-	}
-	if result > 1_000_000 {
-		result = 1_000_000
-	}
-	return result
+	return a * b
 }
 
-// benchmarkInlining runs inlineable vs non-inlineable functions in a hot loop.
 func benchmarkInlining() {
 	const iterations = 10_000_000
 
-	// This should be fast due to inlining
 	sum := 0
 	for i := 0; i < iterations; i++ {
 		sum += addSimple(i, i+1)
 	}
 	fmt.Printf("  addSimple result: %d\n", sum)
 
-	// This should also be fast if multiplyInlineable is simplified
 	product := 0
 	for i := 1; i < iterations; i++ {
 		product += multiplyInlineable(i, 2)
@@ -89,37 +54,31 @@ func benchmarkInlining() {
 	fmt.Printf("  multiplyInlineable result: %d\n", product)
 }
 
-// printDiagnostics should display runtime diagnostic information.
-// TODO: Complete this function to show:
-//   - Number of goroutines (use runtime.NumGoroutine())
-//   - Number of CPUs available (use runtime.NumCPU())
-//   - GOMAXPROCS value (use runtime.GOMAXPROCS(0) to read without changing)
-//   - Memory statistics (use runtime.ReadMemStats)
-//     Show: Alloc, TotalAlloc, Sys, and NumGC
+// printDiagnostics displays comprehensive runtime information.
+// Fixed: all diagnostic outputs are populated.
 func printDiagnostics() {
 	fmt.Println("  Go version: ", runtime.Version())
 	fmt.Println("  Compiler:   ", runtime.Compiler)
 	fmt.Println("  GOOS/GOARCH:", runtime.GOOS+"/"+runtime.GOARCH)
 
-	// FIX: Add goroutine count
-	// fmt.Printf("  Goroutines:  %d\n", ???)
+	// Fixed: goroutine count
+	fmt.Printf("  Goroutines:  %d\n", runtime.NumGoroutine())
 
-	// FIX: Add CPU count
-	// fmt.Printf("  NumCPU:      %d\n", ???)
+	// Fixed: CPU count
+	fmt.Printf("  NumCPU:      %d\n", runtime.NumCPU())
 
-	// FIX: Add GOMAXPROCS (read current value without changing it)
-	// fmt.Printf("  GOMAXPROCS:  %d\n", ???)
+	// Fixed: GOMAXPROCS (0 reads without changing)
+	fmt.Printf("  GOMAXPROCS:  %d\n", runtime.GOMAXPROCS(0))
 
-	// FIX: Add memory statistics
-	// Use runtime.ReadMemStats(&memStats) and print:
-	//   - Alloc: currently allocated heap bytes
-	//   - TotalAlloc: cumulative bytes allocated
-	//   - Sys: total bytes obtained from system
-	//   - NumGC: number of completed GC cycles
+	// Fixed: memory statistics
+	var memStats runtime.MemStats
+	runtime.ReadMemStats(&memStats)
+	fmt.Printf("  Alloc:       %s\n", formatBytes(memStats.Alloc))
+	fmt.Printf("  TotalAlloc:  %s\n", formatBytes(memStats.TotalAlloc))
+	fmt.Printf("  Sys:         %s\n", formatBytes(memStats.Sys))
+	fmt.Printf("  NumGC:       %d\n", memStats.NumGC)
 }
 
-// formatBytes converts bytes to a human-readable string.
-// This is a helper for displaying memory stats.
 func formatBytes(bytes uint64) string {
 	const (
 		kb = 1_024
@@ -150,7 +109,6 @@ func main() {
 
 	benchmarkInlining()
 
-	// Demonstrate inlining concept
 	fmt.Println()
 	fmt.Println("  addSimple: small leaf function -> likely inlined")
 	fmt.Println("  processComplex: complex control flow -> not inlined")
@@ -165,7 +123,6 @@ func main() {
 	fmt.Println("\n--- Part 2: Runtime Diagnostics ---")
 	printDiagnostics()
 
-	// Force a GC to see updated stats
 	runtime.GC()
 
 	fmt.Println("\n  After GC:")

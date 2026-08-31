@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 // nosql_embedded.go
 // Learn embedded NoSQL database operations with BoltDB
 
@@ -7,103 +10,112 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 	
 	"go.etcd.io/bbolt"
 )
 
-// TODO: Document structure for NoSQL operations
+// Document structure for NoSQL operations
 type Document struct {
-	/* define fields: ID, Title, Content, Tags, CreatedAt, UpdatedAt, Metadata */
+	ID        string                 `json:"id"`
+	Title     string                 `json:"title"`
+	Content   string                 `json:"content"`
+	Tags      []string               `json:"tags"`
+	CreatedAt time.Time             `json:"created_at"`
+	UpdatedAt time.Time             `json:"updated_at"`
+	Metadata  map[string]interface{} `json:"metadata"`
 }
 
-// TODO: Search result structure
+// Search result structure
 type SearchResult struct {
-	/* define fields: Document, Score, MatchType */
+	Document  Document `json:"document"`
+	Score     int      `json:"score"`
+	MatchType string   `json:"match_type"`
 }
 
 func main() {
 	fmt.Println("=== Embedded NoSQL Database (BoltDB) ===")
 	
-	// TODO: Open BoltDB database
-	db, err := /* open BoltDB database "documents.db" with 0600 permissions */
-	if /* check for error */ {
-		/* log fatal error */
+	// Open BoltDB database
+	db, err := bbolt.Open("documents.db", 0600, nil)
+	if err != nil {
+		log.Fatal("Failed to open database:", err)
 	}
-	defer /* close database */
+	defer db.Close()
 	
-	// TODO: Initialize database buckets
-	if err := /* call initializeBuckets with db */; err != nil {
-		/* log fatal error */
+	// Initialize database buckets
+	if err := initializeBuckets(db); err != nil {
+		log.Fatal("Failed to initialize buckets:", err)
 	}
 	
-	// TODO: Demonstrate document operations
+	// Demonstrate document operations
 	fmt.Println("1. Creating documents...")
-	if err := /* call createDocuments with db */; err != nil {
-		/* log error */
+	if err := createDocuments(db); err != nil {
+		log.Printf("Error creating documents: %v", err)
 	}
 	
 	fmt.Println("\n2. Reading documents...")
-	if err := /* call readDocuments with db */; err != nil {
-		/* log error */
+	if err := readDocuments(db); err != nil {
+		log.Printf("Error reading documents: %v", err)
 	}
 	
 	fmt.Println("\n3. Updating document...")
-	if err := /* call updateDocument with db and doc ID "doc1" */; err != nil {
-		/* log error */
+	if err := updateDocument(db, "doc1"); err != nil {
+		log.Printf("Error updating document: %v", err)
 	}
 	
 	fmt.Println("\n4. Searching documents...")
-	if err := /* call searchDocuments with db and search term "golang" */; err != nil {
-		/* log error */
+	if err := searchDocuments(db, "golang"); err != nil {
+		log.Printf("Error searching documents: %v", err)
 	}
 	
 	fmt.Println("\n5. Listing by tags...")
-	if err := /* call listDocumentsByTag with db and tag "tutorial" */; err != nil {
-		/* log error */
+	if err := listDocumentsByTag(db, "tutorial"); err != nil {
+		log.Printf("Error listing by tag: %v", err)
 	}
 	
 	fmt.Println("\n6. Database statistics...")
-	/* call showDatabaseStats with db */
+	showDatabaseStats(db)
 	
 	fmt.Println("\n7. Deleting document...")
-	if err := /* call deleteDocument with db and doc ID "doc2" */; err != nil {
-		/* log error */
+	if err := deleteDocument(db, "doc2"); err != nil {
+		log.Printf("Error deleting document: %v", err)
 	}
 	
 	fmt.Println("\n8. Final document list...")
-	if err := /* call readDocuments with db */; err != nil {
-		/* log error */
+	if err := readDocuments(db); err != nil {
+		log.Printf("Error reading documents: %v", err)
 	}
 	
 	fmt.Println("\nNoSQL operations completed successfully!")
 }
 
-// TODO: Initialize database buckets
+// Initialize database buckets
 func initializeBuckets(db *bbolt.DB) error {
-	return /* update database */ func(tx *bbolt.Tx) error {
-		// TODO: Create buckets for documents and indices
-		_, err := /* create bucket if not exists for "documents" */
-		if /* check for error */ {
+	return db.Update(func(tx *bbolt.Tx) error {
+		// Create buckets for documents and indices
+		_, err := tx.CreateBucketIfNotExists([]byte("documents"))
+		if err != nil {
 			return err
 		}
 		
-		_, err = /* create bucket if not exists for "tags_index" */
-		if /* check for error */ {
+		_, err = tx.CreateBucketIfNotExists([]byte("tags_index"))
+		if err != nil {
 			return err
 		}
 		
-		_, err = /* create bucket if not exists for "metadata" */
-		if /* check for error */ {
+		_, err = tx.CreateBucketIfNotExists([]byte("metadata"))
+		if err != nil {
 			return err
 		}
 		
 		fmt.Println("Database buckets initialized")
 		return nil
-	}
+	})
 }
 
-// TODO: Create sample documents
+// Create sample documents
 func createDocuments(db *bbolt.DB) error {
 	documents := []Document{
 		{
@@ -141,37 +153,37 @@ func createDocuments(db *bbolt.DB) error {
 		},
 	}
 	
-	return /* update database */ func(tx *bbolt.Tx) error {
-		// TODO: Get buckets
-		docBucket := /* get documents bucket */
-		tagsBucket := /* get tags_index bucket */
+	return db.Update(func(tx *bbolt.Tx) error {
+		// Get buckets
+		docBucket := tx.Bucket([]byte("documents"))
+		tagsBucket := tx.Bucket([]byte("tags_index"))
 		
 		for _, doc := range documents {
-			// TODO: Set timestamps
+			// Set timestamps
 			now := time.Now()
 			doc.CreatedAt = now
 			doc.UpdatedAt = now
 			
-			// TODO: Serialize document to JSON
-			docJSON, err := /* marshal document to JSON */
-			if /* check for error */ {
-				return /* wrap error */
+			// Serialize document to JSON
+			docJSON, err := json.Marshal(doc)
+			if err != nil {
+				return fmt.Errorf("failed to marshal document %s: %w", doc.ID, err)
 			}
 			
-			// TODO: Store document
-			if err := /* put document in docBucket with ID as key */; err != nil {
-				return /* wrap error */
+			// Store document
+			if err := docBucket.Put([]byte(doc.ID), docJSON); err != nil {
+				return fmt.Errorf("failed to store document %s: %w", doc.ID, err)
 			}
 			
-			// TODO: Update tag indices
+			// Update tag indices
 			for _, tag := range doc.Tags {
-				// TODO: Get existing documents for this tag
+				// Get existing documents for this tag
 				var docIDs []string
-				if tagData := /* get tag data from tagsBucket */; tagData != nil {
-					/* unmarshal tag data into docIDs */
+				if tagData := tagsBucket.Get([]byte(tag)); tagData != nil {
+					json.Unmarshal(tagData, &docIDs)
 				}
 				
-				// TODO: Add current document ID if not already present
+				// Add current document ID if not already present
 				found := false
 				for _, id := range docIDs {
 					if id == doc.ID {
@@ -180,138 +192,140 @@ func createDocuments(db *bbolt.DB) error {
 					}
 				}
 				if !found {
-					/* append doc.ID to docIDs */
+					docIDs = append(docIDs, doc.ID)
 				}
 				
-				// TODO: Store updated tag index
-				updatedTagData, err := /* marshal docIDs to JSON */
-				if /* check for error */ {
-					return /* wrap error */
+				// Store updated tag index
+				updatedTagData, err := json.Marshal(docIDs)
+				if err != nil {
+					return fmt.Errorf("failed to marshal tag data: %w", err)
 				}
 				
-				if err := /* put updated tag data in tagsBucket */; err != nil {
-					return /* wrap error */
+				if err := tagsBucket.Put([]byte(tag), updatedTagData); err != nil {
+					return fmt.Errorf("failed to update tag index: %w", err)
 				}
 			}
 			
-			/* log document creation */
+			fmt.Printf("Created document: %s - %s\n", doc.ID, doc.Title)
 		}
 		
 		return nil
-	}
+	})
 }
 
-// TODO: Read all documents
+// Read all documents
 func readDocuments(db *bbolt.DB) error {
-	return /* view database */ func(tx *bbolt.Tx) error {
-		// TODO: Get documents bucket
-		bucket := /* get documents bucket */
+	return db.View(func(tx *bbolt.Tx) error {
+		// Get documents bucket
+		bucket := tx.Bucket([]byte("documents"))
 		
 		fmt.Println("All documents:")
 		fmt.Println("ID    | Title                      | Tags                    | Author")
 		fmt.Println("------|----------------------------|-------------------------|----------")
 		
-		// TODO: Iterate through all documents
-		return /* iterate through bucket cursor */ func(k, v []byte) error {
+		// Iterate through all documents
+		return bucket.ForEach(func(k, v []byte) error {
 			var doc Document
-			if err := /* unmarshal document JSON */; err != nil {
-				/* log error and return nil to continue */
+			if err := json.Unmarshal(v, &doc); err != nil {
+				log.Printf("Failed to unmarshal document %s: %v", k, err)
 				return nil
 			}
 			
-			// TODO: Format tags for display
-			tagsStr := /* join tags with ", " separator */
+			// Format tags for display
+			tagsStr := strings.Join(doc.Tags, ", ")
 			if len(tagsStr) > 20 {
 				tagsStr = tagsStr[:20] + "..."
 			}
 			
-			// TODO: Get author from metadata
+			// Get author from metadata
 			author := "Unknown"
-			if authorVal, ok := /* get "author" from doc.Metadata */; ok {
+			if authorVal, ok := doc.Metadata["author"]; ok {
 				if authorStr, ok := authorVal.(string); ok {
 					author = authorStr
 				}
 			}
 			
-			/* print formatted document info */
+			fmt.Printf("%-5s | %-26s | %-23s | %s\n",
+				doc.ID, doc.Title, tagsStr, author)
 			return nil
-		}
-	}
+		})
+	})
 }
 
-// TODO: Update existing document
+// Update existing document
 func updateDocument(db *bbolt.DB, docID string) error {
-	return /* update database */ func(tx *bbolt.Tx) error {
-		// TODO: Get documents bucket
-		bucket := /* get documents bucket */
+	return db.Update(func(tx *bbolt.Tx) error {
+		// Get documents bucket
+		bucket := tx.Bucket([]byte("documents"))
 		
-		// TODO: Retrieve existing document
-		docData := /* get document data by ID */
+		// Retrieve existing document
+		docData := bucket.Get([]byte(docID))
 		if docData == nil {
-			return /* error for document not found */
+			return fmt.Errorf("document %s not found", docID)
 		}
 		
-		// TODO: Parse existing document
+		// Parse existing document
 		var doc Document
-		if err := /* unmarshal document JSON */; err != nil {
-			return /* wrap error */
+		if err := json.Unmarshal(docData, &doc); err != nil {
+			return fmt.Errorf("failed to unmarshal document: %w", err)
 		}
 		
-		// TODO: Update document fields
+		// Update document fields
 		doc.Title = doc.Title + " (Updated)"
 		doc.Content = doc.Content + "\n\nThis document has been updated with additional information."
 		doc.UpdatedAt = time.Now()
 		doc.Tags = append(doc.Tags, "updated")
 		
-		// TODO: Update metadata
+		// Update metadata
 		if doc.Metadata == nil {
 			doc.Metadata = make(map[string]interface{})
 		}
 		doc.Metadata["last_updated_by"] = "system"
 		doc.Metadata["version"] = 2
 		
-		// TODO: Serialize and store updated document
-		updatedJSON, err := /* marshal updated document to JSON */
-		if /* check for error */ {
-			return /* wrap error */
+		// Serialize and store updated document
+		updatedJSON, err := json.Marshal(doc)
+		if err != nil {
+			return fmt.Errorf("failed to marshal updated document: %w", err)
 		}
 		
-		if err := /* put updated document in bucket */; err != nil {
-			return /* wrap error */
+		if err := bucket.Put([]byte(docID), updatedJSON); err != nil {
+			return fmt.Errorf("failed to store updated document: %w", err)
 		}
 		
-		/* log successful update */
+		fmt.Printf("Successfully updated document: %s\n", docID)
 		return nil
-	}
+	})
 }
 
-// TODO: Search documents by content
+// Search documents by content
 func searchDocuments(db *bbolt.DB, searchTerm string) error {
 	var results []SearchResult
 	
-	err := /* view database */ func(tx *bbolt.Tx) error {
-		// TODO: Get documents bucket
-		bucket := /* get documents bucket */
+	err := db.View(func(tx *bbolt.Tx) error {
+		// Get documents bucket
+		bucket := tx.Bucket([]byte("documents"))
 		
-		// TODO: Iterate and search documents
-		return /* iterate through bucket cursor */ func(k, v []byte) error {
+		// Iterate and search documents
+		return bucket.ForEach(func(k, v []byte) error {
 			var doc Document
-			if err := /* unmarshal document JSON */; err != nil {
+			if err := json.Unmarshal(v, &doc); err != nil {
 				return nil // Skip invalid documents
 			}
 			
-			// TODO: Simple text search (case-insensitive)
+			// Simple text search (case-insensitive)
 			score := 0
 			matchType := ""
+			searchLower := strings.ToLower(searchTerm)
 			
-			// TODO: Search in title
-			if /* check if title contains searchTerm (case-insensitive) */ {
+			// Search in title
+			if strings.Contains(strings.ToLower(doc.Title), searchLower) {
 				score += 3
 				matchType = "title"
 			}
 			
-			// TODO: Search in content
-			if /* check if content contains searchTerm (case-insensitive) */ {
+			// Search in content
+			if strings.Contains(strings.ToLower(doc.Content), searchLower) {
 				score += 2
 				if matchType == "" {
 					matchType = "content"
@@ -320,9 +334,9 @@ func searchDocuments(db *bbolt.DB, searchTerm string) error {
 				}
 			}
 			
-			// TODO: Search in tags
+			// Search in tags
 			for _, tag := range doc.Tags {
-				if /* check if tag contains searchTerm (case-insensitive) */ {
+				if strings.Contains(strings.ToLower(tag), searchLower) {
 					score += 1
 					if matchType == "" {
 						matchType = "tags"
@@ -331,150 +345,164 @@ func searchDocuments(db *bbolt.DB, searchTerm string) error {
 				}
 			}
 			
-			// TODO: Add to results if match found
+			// Add to results if match found
 			if score > 0 {
-				/* append SearchResult to results */
+				results = append(results, SearchResult{
+					Document:  doc,
+					Score:     score,
+					MatchType: matchType,
+				})
 			}
 			
 			return nil
-		}
-	}
+		})
+	})
 	
 	if err != nil {
 		return err
 	}
 	
-	// TODO: Display search results
+	// Display search results
 	if len(results) == 0 {
-		/* log no results found */
+		fmt.Printf("No documents found matching '%s'\n", searchTerm)
 		return nil
 	}
 	
 	fmt.Printf("Search results for '%s':\n", searchTerm)
 	for i, result := range results {
-		/* print search result with score and match type */
+		fmt.Printf("%d. %s (Score: %d, Match: %s)\n",
+			i+1, result.Document.Title, result.Score, result.MatchType)
 	}
 	
 	return nil
 }
 
-// TODO: List documents by tag
+// List documents by tag
 func listDocumentsByTag(db *bbolt.DB, tag string) error {
-	return /* view database */ func(tx *bbolt.Tx) error {
-		// TODO: Get buckets
-		tagsBucket := /* get tags_index bucket */
-		docsBucket := /* get documents bucket */
+	return db.View(func(tx *bbolt.Tx) error {
+		// Get buckets
+		tagsBucket := tx.Bucket([]byte("tags_index"))
+		docsBucket := tx.Bucket([]byte("documents"))
 		
-		// TODO: Get document IDs for the tag
-		tagData := /* get tag data from tagsBucket */
+		// Get document IDs for the tag
+		tagData := tagsBucket.Get([]byte(tag))
 		if tagData == nil {
-			/* log no documents found for tag */
+			fmt.Printf("No documents found for tag '%s'\n", tag)
 			return nil
 		}
 		
-		// TODO: Parse document IDs
+		// Parse document IDs
 		var docIDs []string
-		if err := /* unmarshal tag data into docIDs */; err != nil {
-			return /* wrap error */
+		if err := json.Unmarshal(tagData, &docIDs); err != nil {
+			return fmt.Errorf("failed to unmarshal tag data: %w", err)
 		}
 		
-		// TODO: Display documents with this tag
+		// Display documents with this tag
 		fmt.Printf("Documents tagged with '%s':\n", tag)
 		for _, docID := range docIDs {
-			// TODO: Get document by ID
-			docData := /* get document data by ID */
+			// Get document by ID
+			docData := docsBucket.Get([]byte(docID))
 			if docData == nil {
 				continue
 			}
 			
-			// TODO: Parse and display document
+			// Parse and display document
 			var doc Document
-			if err := /* unmarshal document JSON */; err != nil {
+			if err := json.Unmarshal(docData, &doc); err != nil {
 				continue
 			}
 			
-			/* print document title and ID */
+			fmt.Printf("- %s: %s\n", doc.ID, doc.Title)
 		}
 		
 		return nil
-	}
+	})
 }
 
-// TODO: Show database statistics
+// Show database statistics
 func showDatabaseStats(db *bbolt.DB) {
-	/* view database */ func(tx *bbolt.Tx) error {
-		// TODO: Get database stats
-		stats := /* get database stats */
+	db.View(func(tx *bbolt.Tx) error {
+		// Get database stats
+		stats := db.Stats()
 		
-		/* print database statistics */
+		fmt.Printf("Database Statistics:\n")
+		fmt.Printf("Page Size: %d bytes\n", stats.PageSize)
+		fmt.Printf("Free Pages: %d\n", stats.FreePageN)
+		fmt.Printf("Pending Pages: %d\n", stats.PendingPageN)
 		
-		// TODO: Count documents
-		docsBucket := /* get documents bucket */
+		// Count documents
+		docsBucket := tx.Bucket([]byte("documents"))
 		docCount := 0
-		/* iterate through documents bucket to count */
+		docsBucket.ForEach(func(k, v []byte) error {
+			docCount++
+			return nil
+		})
 		
-		// TODO: Count tags
-		tagsBucket := /* get tags_index bucket */
+		// Count tags
+		tagsBucket := tx.Bucket([]byte("tags_index"))
 		tagCount := 0
-		/* iterate through tags bucket to count */
+		tagsBucket.ForEach(func(k, v []byte) error {
+			tagCount++
+			return nil
+		})
 		
 		fmt.Printf("Documents: %d\n", docCount)
 		fmt.Printf("Tags: %d\n", tagCount)
 		
 		return nil
-	}
+	})
 }
 
-// TODO: Delete document
+// Delete document
 func deleteDocument(db *bbolt.DB, docID string) error {
-	return /* update database */ func(tx *bbolt.Tx) error {
-		// TODO: Get buckets
-		docsBucket := /* get documents bucket */
-		tagsBucket := /* get tags_index bucket */
+	return db.Update(func(tx *bbolt.Tx) error {
+		// Get buckets
+		docsBucket := tx.Bucket([]byte("documents"))
+		tagsBucket := tx.Bucket([]byte("tags_index"))
 		
-		// TODO: Get document to delete
-		docData := /* get document data by ID */
+		// Get document to delete
+		docData := docsBucket.Get([]byte(docID))
 		if docData == nil {
-			return /* error for document not found */
+			return fmt.Errorf("document %s not found", docID)
 		}
 		
-		// TODO: Parse document to get tags
+		// Parse document to get tags
 		var doc Document
-		if err := /* unmarshal document JSON */; err != nil {
-			return /* wrap error */
+		if err := json.Unmarshal(docData, &doc); err != nil {
+			return fmt.Errorf("failed to unmarshal document: %w", err)
 		}
 		
-		// TODO: Remove from tag indices
+		// Remove from tag indices
 		for _, tag := range doc.Tags {
-			// TODO: Get existing document IDs for tag
+			// Get existing document IDs for tag
 			var docIDs []string
-			if tagData := /* get tag data */; tagData != nil {
-				/* unmarshal tag data into docIDs */
+			if tagData := tagsBucket.Get([]byte(tag)); tagData != nil {
+				json.Unmarshal(tagData, &docIDs)
 			}
 			
-			// TODO: Remove document ID from list
+			// Remove document ID from list
 			var updatedIDs []string
 			for _, id := range docIDs {
 				if id != docID {
-					/* append id to updatedIDs */
+					updatedIDs = append(updatedIDs, id)
 				}
 			}
 			
-			// TODO: Update or delete tag index
+			// Update or delete tag index
 			if len(updatedIDs) == 0 {
-				/* delete tag from tagsBucket */
+				tagsBucket.Delete([]byte(tag))
 			} else {
-				updatedTagData, _ := /* marshal updatedIDs to JSON */
-				/* put updated tag data in tagsBucket */
+				updatedTagData, _ := json.Marshal(updatedIDs)
+				tagsBucket.Put([]byte(tag), updatedTagData)
 			}
 		}
 		
-		// TODO: Delete document
-		if err := /* delete document from docsBucket */; err != nil {
-			return /* wrap error */
+		// Delete document
+		if err := docsBucket.Delete([]byte(docID)); err != nil {
+			return fmt.Errorf("failed to delete document: %w", err)
 		}
 		
-		/* log successful deletion */
+		fmt.Printf("Successfully deleted document: %s\n", docID)
 		return nil
-	}
+	})
 }

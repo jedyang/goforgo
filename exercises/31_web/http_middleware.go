@@ -14,7 +14,7 @@ import (
 func main() {
 	fmt.Println("=== HTTP Middleware Patterns ===")
 	
-	// TODO: Create mux and add middleware chain
+	// Create mux and add middleware chain
 	mux := http.NewServeMux()
 	
 	// Add routes
@@ -22,10 +22,10 @@ func main() {
 	mux.HandleFunc("/protected", protectedHandler)
 	mux.HandleFunc("/api/data", apiHandler)
 	
-	// TODO: Create middleware chain
-	handler := /* apply logging middleware */
-	handler = /* apply authentication middleware */
-	handler = /* apply CORS middleware */
+	// Create middleware chain
+	handler := loggingMiddleware(mux)
+	handler = authMiddleware(handler)
+	handler = corsMiddleware(handler)
 	
 	server := &http.Server{
 		Addr:    ":8081",
@@ -41,68 +41,70 @@ func main() {
 	log.Fatal(server.ListenAndServe())
 }
 
-// TODO: Logging middleware
+// Logging middleware
 func loggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		
-		// TODO: Log request details
-		/* log method, URL, and remote address */
+		// Log request details
+		fmt.Printf("[%s] %s %s from %s\n", 
+			start.Format("15:04:05"), r.Method, r.URL.Path, r.RemoteAddr)
 		
 		// Call next handler
-		/* call next handler */
+		next.ServeHTTP(w, r)
 		
-		// TODO: Log response time
+		// Log response time
 		duration := time.Since(start)
-		/* log completion time */
+		fmt.Printf("[%s] Completed in %v\n", 
+			time.Now().Format("15:04:05"), duration)
 	})
 }
 
-// TODO: Authentication middleware
+// Authentication middleware
 func authMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Skip auth for public routes
 		if !strings.HasPrefix(r.URL.Path, "/protected") {
-			/* call next handler for non-protected routes */
+			next.ServeHTTP(w, r)
 			return
 		}
 		
-		// TODO: Check Authorization header
-		auth := /* get Authorization header */
-		if /* check if auth header is empty */ {
-			/* write unauthorized status */
-			/* write error message */
+		// Check Authorization header
+		auth := r.Header.Get("Authorization")
+		if auth == "" {
+			w.WriteHeader(http.StatusUnauthorized)
+			fmt.Fprint(w, "Authorization required")
 			return
 		}
 		
-		// TODO: Simple token validation (in real app, use proper auth)
-		if /* check if auth doesn't equal "Bearer secret-token" */ {
-			/* write forbidden status */
-			/* write error message */
+		// Simple token validation (in real app, use proper auth)
+		if auth != "Bearer secret-token" {
+			w.WriteHeader(http.StatusForbidden)
+			fmt.Fprint(w, "Invalid authorization token")
 			return
 		}
 		
 		// Auth passed, continue
-		/* call next handler */
+		next.ServeHTTP(w, r)
 	})
 }
 
-// TODO: CORS middleware
+// CORS middleware
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// TODO: Set CORS headers
-		/* set Access-Control-Allow-Origin header to "*" */
-		/* set Access-Control-Allow-Methods header to "GET, POST, PUT, DELETE, OPTIONS" */
-		/* set Access-Control-Allow-Headers header to "Content-Type, Authorization" */
+		// Set CORS headers
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 		
 		// Handle preflight requests
-		if /* check if method is OPTIONS */ {
-			/* write OK status */
+		if r.Method == "OPTIONS" {
+			w.WriteHeader(http.StatusOK)
 			return
 		}
 		
 		// Continue to next handler
-		/* call next handler */
+		next.ServeHTTP(w, r)
 	})
 }
 

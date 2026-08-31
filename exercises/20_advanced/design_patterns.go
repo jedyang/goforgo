@@ -1,4 +1,7 @@
-// design_patterns.go
+//go:build ignore
+// +build ignore
+
+// design_patterns.go - SOLUTION
 // Learn common design patterns implementation in Go
 
 package main
@@ -9,26 +12,27 @@ import (
 	"time"
 )
 
-// TODO: Singleton Pattern
-type Logger struct {
-	// Define singleton logger
-}
+// Singleton Pattern
+type Logger struct{}
 
 var (
 	loggerInstance *Logger
 	loggerOnce     sync.Once
 )
 
-// TODO: Implement singleton getInstance
+// Implement singleton getInstance
 func GetLogger() *Logger {
-	// TODO: Implement thread-safe singleton
+	loggerOnce.Do(func() {
+		loggerInstance = &Logger{}
+	})
+	return loggerInstance
 }
 
 func (l *Logger) Log(message string) {
 	fmt.Printf("[LOG] %s: %s\n", time.Now().Format("15:04:05"), message)
 }
 
-// TODO: Factory Pattern
+// Factory Pattern
 type Animal interface {
 	MakeSound() string
 	GetType() string
@@ -58,12 +62,19 @@ func (c Cat) GetType() string {
 	return "Cat"
 }
 
-// TODO: Implement animal factory
+// Implement animal factory
 func CreateAnimal(animalType, name string) Animal {
-	// TODO: Create animals based on type
+	switch animalType {
+	case "dog":
+		return Dog{Name: name}
+	case "cat":
+		return Cat{Name: name}
+	default:
+		return nil
+	}
 }
 
-// TODO: Observer Pattern
+// Observer Pattern
 type Observer interface {
 	Update(message string)
 }
@@ -75,37 +86,44 @@ type Subject interface {
 }
 
 type NewsAgency struct {
-	// TODO: Define observers list
+	observers []Observer
 }
 
-// TODO: Implement Subject interface for NewsAgency
+// Implement Subject interface for NewsAgency
 func (na *NewsAgency) Subscribe(observer Observer) {
-	// TODO: Add observer to list
+	na.observers = append(na.observers, observer)
 }
 
 func (na *NewsAgency) Unsubscribe(observer Observer) {
-	// TODO: Remove observer from list
+	for i, obs := range na.observers {
+		if obs == observer {
+			na.observers = append(na.observers[:i], na.observers[i+1:]...)
+			break
+		}
+	}
 }
 
 func (na *NewsAgency) Notify(message string) {
-	// TODO: Notify all observers
+	for _, observer := range na.observers {
+		observer.Update(message)
+	}
 }
 
 func (na *NewsAgency) PublishNews(news string) {
 	fmt.Printf("NewsAgency: Publishing news - %s\n", news)
-	/* notify observers */
+	na.Notify(news)
 }
 
 type NewsChannel struct {
 	Name string
 }
 
-// TODO: Implement Observer interface
+// Implement Observer interface
 func (nc *NewsChannel) Update(message string) {
 	fmt.Printf("[%s] Received news: %s\n", nc.Name, message)
 }
 
-// TODO: Strategy Pattern
+// Strategy Pattern
 type PaymentStrategy interface {
 	Pay(amount float64) string
 }
@@ -136,19 +154,24 @@ func (bc BitCoin) Pay(amount float64) string {
 }
 
 type ShoppingCart struct {
-	// TODO: Add payment strategy field
+	paymentStrategy PaymentStrategy
 }
 
-// TODO: Implement strategy pattern methods
+// Implement strategy pattern methods
 func (sc *ShoppingCart) SetPaymentStrategy(strategy PaymentStrategy) {
-	// TODO: Set payment strategy
+	sc.paymentStrategy = strategy
 }
 
 func (sc *ShoppingCart) Checkout(amount float64) {
-	// TODO: Use current payment strategy
+	if sc.paymentStrategy != nil {
+		result := sc.paymentStrategy.Pay(amount)
+		fmt.Println(result)
+	} else {
+		fmt.Println("No payment method selected")
+	}
 }
 
-// TODO: Decorator Pattern
+// Decorator Pattern
 type Coffee interface {
 	Cost() float64
 	Description() string
@@ -165,35 +188,35 @@ func (sc SimpleCoffee) Description() string {
 }
 
 type CoffeeDecorator struct {
-	// TODO: Embed Coffee interface
+	coffee Coffee
 }
 
 type MilkDecorator struct {
-	// TODO: Embed CoffeeDecorator
+	CoffeeDecorator
 }
 
-// TODO: Implement decorator methods
+// Implement decorator methods
 func (md MilkDecorator) Cost() float64 {
-	// TODO: Add milk cost to base coffee
+	return md.coffee.Cost() + 0.5
 }
 
 func (md MilkDecorator) Description() string {
-	// TODO: Add milk to description
+	return md.coffee.Description() + ", Milk"
 }
 
 type SugarDecorator struct {
-	// TODO: Embed CoffeeDecorator
+	CoffeeDecorator
 }
 
 func (sd SugarDecorator) Cost() float64 {
-	// TODO: Add sugar cost
+	return sd.coffee.Cost() + 0.2
 }
 
 func (sd SugarDecorator) Description() string {
-	// TODO: Add sugar to description
+	return sd.coffee.Description() + ", Sugar"
 }
 
-// TODO: Command Pattern
+// Command Pattern
 type Command interface {
 	Execute()
 	Undo()
@@ -215,45 +238,58 @@ func (l *Light) TurnOff() {
 }
 
 type LightOnCommand struct {
-	// TODO: Add light reference
+	light *Light
 }
 
-// TODO: Implement Command interface
+// Implement Command interface
 func (loc *LightOnCommand) Execute() {
-	// TODO: Turn light on
+	loc.light.TurnOn()
 }
 
 func (loc *LightOnCommand) Undo() {
-	// TODO: Turn light off
+	loc.light.TurnOff()
 }
 
 type LightOffCommand struct {
-	// TODO: Add light reference
+	light *Light
 }
 
 func (lfc *LightOffCommand) Execute() {
-	// TODO: Turn light off
+	lfc.light.TurnOff()
 }
 
 func (lfc *LightOffCommand) Undo() {
-	// TODO: Turn light on
+	lfc.light.TurnOn()
 }
 
 type RemoteControl struct {
-	// TODO: Add command slots and history
+	commands []Command
+	lastCommand Command
 }
 
-// TODO: Implement remote control methods
+// Implement remote control methods
 func (rc *RemoteControl) SetCommand(slot int, command Command) {
-	// TODO: Set command for slot
+	if slot >= len(rc.commands) {
+		// Extend slice if needed
+		for len(rc.commands) <= slot {
+			rc.commands = append(rc.commands, nil)
+		}
+	}
+	rc.commands[slot] = command
 }
 
 func (rc *RemoteControl) PressButton(slot int) {
-	// TODO: Execute command and add to history
+	if slot < len(rc.commands) && rc.commands[slot] != nil {
+		rc.commands[slot].Execute()
+		rc.lastCommand = rc.commands[slot]
+	}
 }
 
 func (rc *RemoteControl) PressUndo() {
-	// TODO: Undo last command
+	if rc.lastCommand != nil {
+		rc.lastCommand.Undo()
+		rc.lastCommand = nil
+	}
 }
 
 func main() {
@@ -261,18 +297,18 @@ func main() {
 	
 	fmt.Println("\n=== Singleton Pattern ===")
 	
-	// TODO: Test singleton pattern
-	logger1 := /* get logger instance */
-	logger2 := /* get logger instance */
+	// Test singleton pattern
+	logger1 := GetLogger()
+	logger2 := GetLogger()
 	
 	logger1.Log("First message")
 	logger2.Log("Second message")
 	
-	fmt.Printf("Same instance: %t\n", /* compare logger instances */)
+	fmt.Printf("Same instance: %t\n", logger1 == logger2)
 	
 	fmt.Println("\n=== Factory Pattern ===")
 	
-	// TODO: Test factory pattern
+	// Test factory pattern
 	animals := []struct {
 		animalType string
 		name       string
@@ -285,7 +321,7 @@ func main() {
 	
 	fmt.Println("Creating animals:")
 	for _, spec := range animals {
-		animal := /* create animal using factory */
+		animal := CreateAnimal(spec.animalType, spec.name)
 		if animal != nil {
 			fmt.Printf("Created %s named %s: %s\n", 
 				animal.GetType(), spec.name, animal.MakeSound())
@@ -296,87 +332,87 @@ func main() {
 	
 	fmt.Println("\n=== Observer Pattern ===")
 	
-	// TODO: Test observer pattern
-	newsAgency := /* create news agency */
+	// Test observer pattern
+	newsAgency := &NewsAgency{}
 	
-	// TODO: Create news channels
-	cnn := /* create CNN channel */
-	bbc := /* create BBC channel */
-	fox := /* create Fox channel */
+	// Create news channels
+	cnn := &NewsChannel{Name: "CNN"}
+	bbc := &NewsChannel{Name: "BBC"}
+	fox := &NewsChannel{Name: "Fox"}
 	
-	// TODO: Subscribe channels
-	/* subscribe CNN */
-	/* subscribe BBC */
-	/* subscribe Fox */
+	// Subscribe channels
+	newsAgency.Subscribe(cnn)
+	newsAgency.Subscribe(bbc)
+	newsAgency.Subscribe(fox)
 	
-	// TODO: Publish news
+	// Publish news
 	newsAgency.PublishNews("Breaking: Go 1.22 Released!")
 	
-	// TODO: Unsubscribe one channel
+	// Unsubscribe one channel
 	fmt.Println("\nUnsubscribing BBC...")
-	/* unsubscribe BBC */
+	newsAgency.Unsubscribe(bbc)
 	
 	newsAgency.PublishNews("Update: New Go features announced")
 	
 	fmt.Println("\n=== Strategy Pattern ===")
 	
-	// TODO: Test strategy pattern
-	cart := /* create shopping cart */
+	// Test strategy pattern
+	cart := &ShoppingCart{}
 	
-	// TODO: Test different payment methods
+	// Test different payment methods
 	paymentMethods := []PaymentStrategy{
-		/* create credit card payment */,
-		/* create PayPal payment */,
-		/* create Bitcoin payment */,
+		CreditCard{Number: "1234-5678-9012-3456"},
+		PayPal{Email: "user@example.com"},
+		BitCoin{Address: "1A2B3C4D5E6F7G8H9I0J"},
 	}
 	
 	amount := 99.99
 	for i, method := range paymentMethods {
 		fmt.Printf("\nPayment method %d:\n", i+1)
-		/* set payment strategy */
-		/* checkout with amount */
+		cart.SetPaymentStrategy(method)
+		cart.Checkout(amount)
 	}
 	
 	fmt.Println("\n=== Decorator Pattern ===")
 	
-	// TODO: Test decorator pattern
-	coffee := /* create simple coffee */
+	// Test decorator pattern
+	coffee := SimpleCoffee{}
 	fmt.Printf("Base: %s - $%.2f\n", coffee.Description(), coffee.Cost())
 	
-	// TODO: Add decorators
-	coffeeWithMilk := /* add milk decorator */
+	// Add decorators
+	coffeeWithMilk := MilkDecorator{CoffeeDecorator{coffee: coffee}}
 	fmt.Printf("With milk: %s - $%.2f\n", coffeeWithMilk.Description(), coffeeWithMilk.Cost())
 	
-	coffeeWithMilkAndSugar := /* add sugar decorator */
+	coffeeWithMilkAndSugar := SugarDecorator{CoffeeDecorator{coffee: coffeeWithMilk}}
 	fmt.Printf("With milk and sugar: %s - $%.2f\n", 
 		coffeeWithMilkAndSugar.Description(), coffeeWithMilkAndSugar.Cost())
 	
 	fmt.Println("\n=== Command Pattern ===")
 	
-	// TODO: Test command pattern
-	livingRoomLight := /* create living room light */
-	kitchenLight := /* create kitchen light */
+	// Test command pattern
+	livingRoomLight := &Light{Location: "Living Room", IsOn: false}
+	kitchenLight := &Light{Location: "Kitchen", IsOn: false}
 	
-	// TODO: Create commands
-	livingRoomLightOn := /* create light on command */
-	livingRoomLightOff := /* create light off command */
-	kitchenLightOn := /* create kitchen light on command */
+	// Create commands
+	livingRoomLightOn := &LightOnCommand{light: livingRoomLight}
+	livingRoomLightOff := &LightOffCommand{light: livingRoomLight}
+	kitchenLightOn := &LightOnCommand{light: kitchenLight}
 	
-	// TODO: Create remote control
-	remote := /* create remote control */
+	// Create remote control
+	remote := &RemoteControl{}
 	
-	// TODO: Set commands
-	/* set command for slot 0 */
-	/* set command for slot 1 */
-	/* set command for slot 2 */
+	// Set commands
+	remote.SetCommand(0, livingRoomLightOn)
+	remote.SetCommand(1, livingRoomLightOff)
+	remote.SetCommand(2, kitchenLightOn)
 	
-	// TODO: Test remote control
+	// Test remote control
 	fmt.Println("Testing remote control:")
-	/* press button 0 */
-	/* press button 2 */
-	/* press button 1 */
+	remote.PressButton(0) // Turn on living room light
+	remote.PressButton(2) // Turn on kitchen light
+	remote.PressButton(1) // Turn off living room light
 	
 	fmt.Println("\nTesting undo:")
-	/* press undo */
-	/* press undo */
+	remote.PressUndo() // Undo last command (turn living room light back on)
+	remote.PressUndo() // No effect (no previous command)
 }

@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 package main
 
 import (
@@ -5,48 +8,38 @@ import (
 	"strconv"
 )
 
-// 100 Go Mistakes #48: Panicking
+// 100 Go Mistakes #48: Panicking (Solution)
 //
-// This code panics on normal error conditions (empty input, invalid format,
-// out-of-range values) and uses recover() to catch them. This is an
-// anti-pattern — panic is for programmer errors, not expected failures.
-//
-// FIX:
-// 1. Change parseConfig() to return (map[string]string, error)
-// 2. Change parseAge() to return (int, error)
-// 3. Handle errors in main() with if err != nil checks
-// 4. Keep the panic in mustCompileTemplate() — nil template IS a programmer error
-// 5. Use recover() ONLY around mustCompileTemplate to catch the programming error
+// Fixed: Functions return errors for expected failure conditions.
+// panic is reserved for programming errors (impossible states).
+// recover() is used only to catch programming errors gracefully.
 
-func parseConfig(data string) map[string]string {
+func parseConfig(data string) (map[string]string, error) {
 	if data == "" {
-		// BUG: Panicking on empty input — this is a normal error condition.
-		// Users might pass empty strings. Return an error instead.
-		panic("empty config data")
+		// Fixed: Return an error instead of panicking.
+		// Empty input is a normal condition, not a programming bug.
+		return nil, fmt.Errorf("empty config data")
 	}
 	config := make(map[string]string)
 	config["app"] = data
-	return config
+	return config, nil
 }
 
-func parseAge(input string) int {
+func parseAge(input string) (int, error) {
 	age, err := strconv.Atoi(input)
 	if err != nil {
-		// BUG: Panicking on invalid user input.
-		// Invalid input is expected — return an error.
-		panic(fmt.Sprintf("invalid age: %v", err))
+		// Fixed: Return error with context instead of panicking.
+		return 0, fmt.Errorf("invalid age %q: %w", input, err)
 	}
 	if age < 0 || age > 150 {
-		// BUG: Panicking on out-of-range value.
-		// This is validation, not a programming error.
-		panic(fmt.Sprintf("age %d out of range", age))
+		// Fixed: Return error for validation failure.
+		return 0, fmt.Errorf("age %d out of valid range [0, 150]", age)
 	}
-	return age
+	return age, nil
 }
 
-// mustCompileTemplate panics when template is nil.
-// This IS appropriate — a nil template is a programmer error (a bug),
-// not an expected runtime condition. The "must" prefix signals this.
+// mustCompileTemplate still panics — nil template is a programmer error.
+// The "must" prefix convention tells callers this will panic on misuse.
 func mustCompileTemplate(name string, template *string) string {
 	if template == nil {
 		panic(fmt.Sprintf("template %q must not be nil", name))
@@ -57,71 +50,48 @@ func mustCompileTemplate(name string, template *string) string {
 func main() {
 	fmt.Println("=== Panic Handling ===")
 
-	// BUG: Using recover() as error handling — this is an anti-pattern.
-	// recover() should be used to catch programming errors or protect
-	// goroutines, not to handle expected failures.
-
+	// Fixed: Handle errors with normal if err != nil checks.
 	fmt.Println("--- Config Parsing ---")
-	func() {
-		defer func() {
-			if r := recover(); r != nil {
-				fmt.Printf("RECOVERED: %v\n", r)
-			}
-		}()
-		config := parseConfig("")
-		fmt.Printf("Config: %v\n", config)
-	}()
+	_, err := parseConfig("")
+	if err != nil {
+		fmt.Printf("Error (expected): %v\n", err)
+	}
 
-	func() {
-		defer func() {
-			if r := recover(); r != nil {
-				fmt.Printf("RECOVERED: %v\n", r)
-			}
-		}()
-		config := parseConfig("myapp")
+	config, err := parseConfig("myapp")
+	if err != nil {
+		fmt.Printf("Error: %v\n", err)
+	} else {
 		fmt.Printf("Config: %v\n", config)
-	}()
+	}
 
 	fmt.Println("--- Age Parsing ---")
-	func() {
-		defer func() {
-			if r := recover(); r != nil {
-				fmt.Printf("RECOVERED: %v\n", r)
-			}
-		}()
-		age := parseAge("abc")
-		fmt.Printf("Age: %d\n", age)
-	}()
+	_, err = parseAge("abc")
+	if err != nil {
+		fmt.Printf("Error (expected): %v\n", err)
+	}
 
-	func() {
-		defer func() {
-			if r := recover(); r != nil {
-				fmt.Printf("RECOVERED: %v\n", r)
-			}
-		}()
-		age := parseAge("-5")
-		fmt.Printf("Age: %d\n", age)
-	}()
+	_, err = parseAge("-5")
+	if err != nil {
+		fmt.Printf("Error (expected): %v\n", err)
+	}
 
-	func() {
-		defer func() {
-			if r := recover(); r != nil {
-				fmt.Printf("RECOVERED: %v\n", r)
-			}
-		}()
-		age := parseAge("25")
-		fmt.Printf("Age: %d\n", age)
-	}()
+	age, err := parseAge("25")
+	if err != nil {
+		fmt.Printf("Error: %v\n", err)
+	} else {
+		fmt.Printf("Valid age: %d\n", age)
+	}
 
 	fmt.Println("--- Template Compilation ---")
+	// recover() is appropriate here — catching a programming error
+	// to log it gracefully (e.g., in a web server request handler).
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
-				fmt.Printf("RECOVERED: %v\n", r)
+				fmt.Printf("Caught programming error: %v\n", r)
 			}
 		}()
-		result := mustCompileTemplate("header", nil)
-		fmt.Println(result)
+		mustCompileTemplate("header", nil)
 	}()
 
 	tmpl := "<h1>Hello</h1>"

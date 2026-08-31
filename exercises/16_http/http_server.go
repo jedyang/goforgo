@@ -1,4 +1,7 @@
-// http_server.go
+//go:build ignore
+// +build ignore
+
+// http_server.go - SOLUTION
 // Learn to build HTTP servers with routing and middleware
 
 package main
@@ -6,6 +9,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -24,25 +28,27 @@ var users = []User{
 	{ID: 3, Name: "Charlie", Email: "charlie@example.com"},
 }
 
+var startTime = time.Now()
+
 func main() {
 	fmt.Println("=== HTTP Server with Routing ===")
 	
-	// TODO: Create HTTP server mux
-	mux := /* create new HTTP mux */
+	// Create HTTP server mux
+	mux := http.NewServeMux()
 	
-	// TODO: Add logging middleware
-	mux.Handle("/", /* wrap with logging middleware */(/* create handler for root */))
+	// Add logging middleware
+	mux.Handle("/", loggingMiddleware(http.HandlerFunc(rootHandler)))
 	
-	// TODO: Add API routes
-	mux.HandleFunc("/api/users", /* create users handler */)
-	mux.HandleFunc("/api/users/", /* create single user handler */)
-	mux.HandleFunc("/api/health", /* create health check handler */)
+	// Add API routes
+	mux.HandleFunc("/api/users", usersHandler)
+	mux.HandleFunc("/api/users/", userHandler)
+	mux.HandleFunc("/api/health", healthHandler)
 	
-	// TODO: Add static file serving
-	fileServer := /* create file server for ./static */
-	mux.Handle("/static/", /* strip prefix and serve files */)
+	// Add static file serving
+	fileServer := http.FileServer(http.Dir("./static"))
+	mux.Handle("/static/", http.StripPrefix("/static/", fileServer))
 	
-	// TODO: Start server
+	// Start server
 	fmt.Println("Server starting on :8080")
 	fmt.Println("Available endpoints:")
 	fmt.Println("  GET  /api/users     - List all users")
@@ -51,106 +57,127 @@ func main() {
 	fmt.Println("  GET  /api/health    - Health check")
 	fmt.Println("  GET  /static/       - Static files")
 	
-	// TODO: Configure server with timeouts
+	// Configure server with timeouts
 	server := &http.Server{
 		Addr:         ":8080",
 		Handler:      mux,
-		ReadTimeout:  /* set read timeout */,
-		WriteTimeout: /* set write timeout */,
-		IdleTimeout:  /* set idle timeout */,
+		ReadTimeout:  15 * time.Second,
+		WriteTimeout: 15 * time.Second,
+		IdleTimeout:  60 * time.Second,
 	}
 	
-	// TODO: Start server with error handling
-	err := /* start server */
+	// Start server with error handling
+	err := server.ListenAndServe()
 	if err != nil {
 		fmt.Printf("Server error: %v\n", err)
 	}
 }
 
-// TODO: Implement logging middleware
+// Implement logging middleware
 func loggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		
-		// TODO: Log request details
+		// Log request details
+		log.Printf("Started %s %s", r.Method, r.URL.Path)
 		
-		// TODO: Call next handler
+		// Call next handler
+		next.ServeHTTP(w, r)
 		
-		// TODO: Log response time
+		// Log response time
+		log.Printf("Completed %s %s in %v", r.Method, r.URL.Path, time.Since(start))
 	})
 }
 
-// TODO: Implement root handler
+// Implement root handler
 func rootHandler(w http.ResponseWriter, r *http.Request) {
-	// TODO: Return welcome message
+	// Return welcome message
+	response := map[string]string{
+		"message": "Welcome to the Go HTTP Server API",
+		"version": "1.0.0",
+	}
+	writeJSON(w, http.StatusOK, response)
 }
 
-// TODO: Implement users handler
+// Implement users handler
 func usersHandler(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		// TODO: Return all users as JSON
+		// Return all users as JSON
+		writeJSON(w, http.StatusOK, users)
 	case http.MethodPost:
-		// TODO: Create new user from JSON body
+		// Create new user from JSON body
+		var newUser User
+		if err := json.NewDecoder(r.Body).Decode(&newUser); err != nil {
+			writeError(w, http.StatusBadRequest, "Invalid JSON body")
+			return
+		}
+		
+		// Generate new ID
+		newUser.ID = len(users) + 1
+		users = append(users, newUser)
+		
+		writeJSON(w, http.StatusCreated, newUser)
 	default:
-		/* return method not allowed */
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 	}
 }
 
-// TODO: Implement single user handler
+// Implement single user handler
 func userHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		/* return method not allowed */
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 	
-	// TODO: Extract user ID from URL path
+	// Extract user ID from URL path
 	path := strings.TrimPrefix(r.URL.Path, "/api/users/")
 	
-	// TODO: Convert ID to integer
-	id, err := /* convert path to integer */
+	// Convert ID to integer
+	id, err := strconv.Atoi(path)
 	if err != nil {
-		/* return bad request */
+		writeError(w, http.StatusBadRequest, "Invalid user ID")
 		return
 	}
 	
-	// TODO: Find user by ID
+	// Find user by ID
 	for _, user := range users {
-		if /* user ID matches */ {
-			/* return user as JSON */
+		if user.ID == id {
+			writeJSON(w, http.StatusOK, user)
 			return
 		}
 	}
 	
-	// TODO: Return not found if user doesn't exist
+	// Return not found if user doesn't exist
+	writeError(w, http.StatusNotFound, "User not found")
 }
 
-// TODO: Implement health check handler
+// Implement health check handler
 func healthHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		/* return method not allowed */
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 	
-	// TODO: Return health status
+	// Return health status
 	health := map[string]interface{}{
 		"status":    "healthy",
 		"timestamp": time.Now().Unix(),
-		"uptime":    /* calculate uptime */,
+		"uptime":    time.Since(startTime).Seconds(),
 	}
 	
-	/* return health as JSON */
+	writeJSON(w, http.StatusOK, health)
 }
 
-// TODO: Helper function to write JSON response
+// Helper function to write JSON response
 func writeJSON(w http.ResponseWriter, status int, data interface{}) {
-	/* set content type header */
-	/* set status code */
-	/* encode data as JSON */
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(data)
 }
 
-// TODO: Helper function to write error response
+// Helper function to write error response
 func writeError(w http.ResponseWriter, status int, message string) {
-	/* create error response */
-	/* write as JSON */
+	errorResponse := map[string]string{"error": message}
+	writeJSON(w, status, errorResponse)
 }

@@ -1,4 +1,7 @@
-// goroutine_lifecycle.go
+//go:build ignore
+// +build ignore
+
+// goroutine_lifecycle.go - SOLUTION
 // Learn to manage goroutine lifetimes and avoid common goroutine leaks
 //
 // Mistakes #62-63 from "100 Go Mistakes":
@@ -8,27 +11,26 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"runtime"
 	"sort"
 	"sync"
 )
 
-// NOTE: You'll need to import "context" to fix Part 1
-
 // === Part 1: Goroutine Leak (Mistake #62) ===
 
-// leakyProducer sends values on a channel forever.
-// BUG: If the consumer stops reading, this goroutine blocks forever on send,
-// leaking the goroutine. There's no way to signal it to stop.
-//
-// TODO: Add a context.Context parameter and use select to check for
-// cancellation when sending on the channel, so the goroutine can be stopped.
-func leakyProducer(ch chan<- int) {
+// stoppableProducer sends values on a channel but respects context cancellation.
+// When the context is canceled, the goroutine exits cleanly.
+func stoppableProducer(ctx context.Context, ch chan<- int) {
 	i := 0
 	for {
-		ch <- i // Blocks forever if nobody reads
-		i++
+		select {
+		case ch <- i:
+			i++
+		case <-ctx.Done():
+			return
+		}
 	}
 }
 
@@ -43,27 +45,18 @@ func consumeN(ch <-chan int, n int) []int {
 
 // === Part 2: Closure Variable Capture (Mistake #63) ===
 
-// processItems launches a goroutine for each item but captures a shared
-// variable incorrectly.
-//
-// BUG: The variable 'current' is declared once outside the loop. All
-// goroutines capture the same variable and see whatever value it holds
-// when they eventually execute (usually the last value).
-//
-// TODO: Fix by passing 'current' as a goroutine function parameter,
-// giving each goroutine its own copy.
+// FIX: Pass the value as a function parameter so each goroutine gets its own copy
 func processItems(items []string) []string {
 	ch := make(chan string, len(items))
 	var wg sync.WaitGroup
 
-	current := "" // BUG: single variable shared across all goroutine closures
 	for _, item := range items {
-		current = item // all goroutines will see the final value of current
 		wg.Add(1)
-		go func() {
+		// FIX: Pass item as parameter - each goroutine gets its own copy
+		go func(val string) {
 			defer wg.Done()
-			ch <- fmt.Sprintf("processed: %s", current)
-		}()
+			ch <- fmt.Sprintf("processed: %s", val)
+		}(item)
 	}
 
 	wg.Wait()
@@ -82,17 +75,18 @@ func main() {
 
 	goroutinesBefore := runtime.NumGoroutine()
 
-	// TODO: Create a context you can cancel to stop the producer
+	// FIX: Create a cancelable context to control the producer lifecycle
+	ctx, cancel := context.WithCancel(context.Background())
 	ch := make(chan int, 1)
 
-	// TODO: Pass context to leakyProducer so it can be stopped
-	go leakyProducer(ch)
+	// FIX: Pass context so the producer can be stopped
+	go stoppableProducer(ctx, ch)
 
 	values := consumeN(ch, 5)
 	fmt.Printf("consumed: %v\n", values)
 
-	// TODO: Cancel the context here to stop the producer goroutine
-	// Without cancellation, the producer goroutine leaks!
+	// FIX: Cancel context to stop the producer goroutine cleanly
+	cancel()
 
 	runtime.Gosched() // Let goroutines settle
 	goroutinesAfter := runtime.NumGoroutine()

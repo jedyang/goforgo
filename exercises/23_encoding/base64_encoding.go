@@ -1,200 +1,167 @@
-// base64_encoding.go
-// Learn Base64 and other encoding techniques
+// base64_encoding.go - SOLUTION
+// Learn Base64 encoding and decoding in Go
 
 package main
 
 import (
 	"encoding/base64"
-	"encoding/hex"
 	"fmt"
-	"net/url"
-	"strings"
+	"log"
 )
 
 func main() {
-	fmt.Println("=== Base64 Encoding ===")
+	fmt.Println("=== Base64 Encoding/Decoding ===")
 	
-	// TODO: Standard Base64 encoding
-	originalText := "Hello, Go encoding! This is a test message with special chars: @#$%^&*()"
+	// Original data to encode
+	originalText := "Hello, Go Base64 encoding!"
+	originalBytes := []byte(originalText)
 	
 	fmt.Printf("Original text: %s\n", originalText)
+	fmt.Printf("Original bytes: %v\n", originalBytes)
 	
-	// TODO: Encode to standard Base64
-	encoded := /* encode originalText to standard base64 */
-	fmt.Printf("Standard Base64: %s\n", encoded)
+	// Standard Base64 encoding
+	fmt.Println("\n=== Standard Base64 Encoding ===")
 	
-	// TODO: Decode from Base64
-	decoded, err := /* decode encoded base64 */
+	encoded := base64.StdEncoding.EncodeToString(originalBytes)
+	fmt.Printf("Encoded: %s\n", encoded)
+	
+	// Decode back to original
+	decoded, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil {
-		fmt.Printf("Decode error: %v\n", err)
-	} else {
-		fmt.Printf("Decoded: %s\n", decoded)
+		log.Fatalf("Failed to decode: %v", err)
 	}
 	
-	fmt.Println("\n=== URL-Safe Base64 ===")
+	fmt.Printf("Decoded: %s\n", string(decoded))
+	fmt.Printf("Decoded bytes: %v\n", decoded)
 	
-	// TODO: URL-safe Base64 for URLs and filenames
-	urlText := "https://example.com/path?param=value&other=data"
-	fmt.Printf("URL text: %s\n", urlText)
+	// URL-safe Base64 encoding (no padding)
+	fmt.Println("\n=== URL-Safe Base64 Encoding ===")
 	
-	// TODO: Encode with URL-safe Base64
-	urlEncoded := /* encode to URL-safe base64 */
-	fmt.Printf("URL-safe Base64: %s\n", urlEncoded)
+	urlEncoded := base64.URLEncoding.EncodeToString(originalBytes)
+	fmt.Printf("URL encoded: %s\n", urlEncoded)
 	
-	// TODO: Decode URL-safe Base64
-	urlDecoded, err := /* decode URL-safe base64 */
+	urlDecoded, err := base64.URLEncoding.DecodeString(urlEncoded)
 	if err != nil {
-		fmt.Printf("URL decode error: %v\n", err)
-	} else {
-		fmt.Printf("URL decoded: %s\n", urlDecoded)
+		log.Fatalf("Failed to decode URL encoding: %v", err)
 	}
 	
-	fmt.Println("\n=== Raw Base64 (No Padding) ===")
+	fmt.Printf("URL decoded: %s\n", string(urlDecoded))
 	
-	// TODO: Raw Base64 without padding
-	rawText := "No padding needed"
-	fmt.Printf("Raw text: %s\n", rawText)
+	// Raw Standard encoding (no padding)
+	fmt.Println("\n=== Raw Standard Encoding (No Padding) ===")
 	
-	// TODO: Encode with raw Base64 (no padding)
-	rawEncoded := /* encode to raw base64 */
-	fmt.Printf("Raw Base64: %s\n", rawEncoded)
+	rawEncoded := base64.RawStdEncoding.EncodeToString(originalBytes)
+	fmt.Printf("Raw encoded: %s\n", rawEncoded)
 	
-	// TODO: Decode raw Base64
-	rawDecoded, err := /* decode raw base64 */
+	rawDecoded, err := base64.RawStdEncoding.DecodeString(rawEncoded)
 	if err != nil {
-		fmt.Printf("Raw decode error: %v\n", err)
-	} else {
-		fmt.Printf("Raw decoded: %s\n", rawDecoded)
+		log.Fatalf("Failed to decode raw encoding: %v", err)
 	}
 	
-	fmt.Println("\n=== Hexadecimal Encoding ===")
+	fmt.Printf("Raw decoded: %s\n", string(rawDecoded))
 	
-	// TODO: Hex encoding for binary data
-	binaryData := []byte{0x48, 0x65, 0x6c, 0x6c, 0x6f, 0x20, 0x57, 0x6f, 0x72, 0x6c, 0x64}
+	// Raw URL encoding (no padding)
+	fmt.Println("\n=== Raw URL Encoding (No Padding) ===")
+	
+	rawURLEncoded := base64.RawURLEncoding.EncodeToString(originalBytes)
+	fmt.Printf("Raw URL encoded: %s\n", rawURLEncoded)
+	
+	rawURLDecoded, err := base64.RawURLEncoding.DecodeString(rawURLEncoded)
+	if err != nil {
+		log.Fatalf("Failed to decode raw URL encoding: %v", err)
+	}
+	
+	fmt.Printf("Raw URL decoded: %s\n", string(rawURLDecoded))
+	
+	// Working with binary data
+	fmt.Println("\n=== Binary Data Encoding ===")
+	
+	binaryData := []byte{0x48, 0x65, 0x6c, 0x6c, 0x6f, 0x20, 0x47, 0x6f, 0x21}
 	fmt.Printf("Binary data: %v\n", binaryData)
+	fmt.Printf("As string: %s\n", string(binaryData))
 	
-	// TODO: Encode to hexadecimal
-	hexEncoded := /* encode to hex */
-	fmt.Printf("Hex encoded: %s\n", hexEncoded)
+	binaryEncoded := base64.StdEncoding.EncodeToString(binaryData)
+	fmt.Printf("Binary encoded: %s\n", binaryEncoded)
 	
-	// TODO: Decode from hexadecimal
-	hexDecoded, err := /* decode from hex */
+	binaryDecoded, err := base64.StdEncoding.DecodeString(binaryEncoded)
 	if err != nil {
-		fmt.Printf("Hex decode error: %v\n", err)
-	} else {
-		fmt.Printf("Hex decoded: %s\n", string(hexDecoded))
+		log.Fatalf("Failed to decode binary: %v", err)
 	}
 	
-	fmt.Println("\n=== URL Encoding ===")
+	fmt.Printf("Binary decoded: %v\n", binaryDecoded)
+	fmt.Printf("Binary decoded as string: %s\n", string(binaryDecoded))
 	
-	// TODO: URL encoding for query parameters
-	queryData := map[string]string{
-		"name":    "John Doe",
-		"email":   "john@example.com",
-		"message": "Hello, World! This has spaces & special chars.",
-		"tags":    "go,programming,encoding",
+	// Encoding/decoding with buffer
+	fmt.Println("\n=== Buffer Operations ===")
+	
+	data := "This is a longer message that will be encoded using Base64 buffer operations!"
+	fmt.Printf("Original: %s\n", data)
+	
+	// Calculate required buffer size for encoding
+	encodedLen := base64.StdEncoding.EncodedLen(len(data))
+	fmt.Printf("Required encoded buffer size: %d\n", encodedLen)
+	
+	// Encode to buffer
+	encodedBuf := make([]byte, encodedLen)
+	base64.StdEncoding.Encode(encodedBuf, []byte(data))
+	fmt.Printf("Encoded in buffer: %s\n", string(encodedBuf))
+	
+	// Calculate required buffer size for decoding
+	decodedLen := base64.StdEncoding.DecodedLen(len(encodedBuf))
+	fmt.Printf("Maximum decoded buffer size: %d\n", decodedLen)
+	
+	// Decode from buffer
+	decodedBuf := make([]byte, decodedLen)
+	n, err := base64.StdEncoding.Decode(decodedBuf, encodedBuf)
+	if err != nil {
+		log.Fatalf("Failed to decode from buffer: %v", err)
 	}
 	
-	fmt.Println("Query parameters:")
-	var queryParts []string
+	fmt.Printf("Actual decoded length: %d\n", n)
+	fmt.Printf("Decoded from buffer: %s\n", string(decodedBuf[:n]))
 	
-	for key, value := range queryData {
-		// TODO: URL encode key and value
-		encodedKey := /* URL encode key */
-		encodedValue := /* URL encode value */
-		queryParts = append(queryParts, encodedKey+"="+encodedValue)
-		
-		fmt.Printf("  %s: %s -> %s\n", key, value, encodedValue)
+	// Common use cases
+	fmt.Println("\n=== Common Use Cases ===")
+	
+	// 1. Encoding credentials for HTTP Basic Auth
+	username := "admin"
+	password := "secret123"
+	credentials := username + ":" + password
+	authHeader := base64.StdEncoding.EncodeToString([]byte(credentials))
+	fmt.Printf("HTTP Basic Auth: %s\n", authHeader)
+	
+	// 2. Encoding small images or files for embedding
+	fakeImageData := []byte("This would be binary image data...")
+	imageEncoded := base64.StdEncoding.EncodeToString(fakeImageData)
+	fmt.Printf("Image data encoded: %s\n", imageEncoded)
+	
+	// 3. URL-safe encoding for tokens
+	token := "user123:session456:timestamp789"
+	urlSafeToken := base64.URLEncoding.EncodeToString([]byte(token))
+	fmt.Printf("URL-safe token: %s\n", urlSafeToken)
+	
+	// Verify all encodings decode back to original
+	fmt.Println("\n=== Verification ===")
+	
+	testCases := []struct {
+		name     string
+		encoding *base64.Encoding
+		encoded  string
+	}{
+		{"Standard", base64.StdEncoding, encoded},
+		{"URL", base64.URLEncoding, urlEncoded},
+		{"Raw Standard", base64.RawStdEncoding, rawEncoded},
+		{"Raw URL", base64.RawURLEncoding, rawURLEncoded},
 	}
 	
-	// TODO: Build complete query string
-	queryString := /* join query parts with & */
-	fmt.Printf("Complete query string: %s\n", queryString)
-	
-	// TODO: Parse URL-encoded data
-	fmt.Println("\nParsing URL-encoded data:")
-	for _, part := range strings.Split(queryString, "&") {
-		if strings.Contains(part, "=") {
-			keyValue := strings.Split(part, "=")
-			if len(keyValue) == 2 {
-				// TODO: URL decode key and value
-				decodedKey, _ := /* URL decode key */
-				decodedValue, _ := /* URL decode value */
-				fmt.Printf("  %s = %s\n", decodedKey, decodedValue)
-			}
+	for _, tc := range testCases {
+		decoded, err := tc.encoding.DecodeString(tc.encoded)
+		if err != nil {
+			fmt.Printf("❌ %s encoding failed: %v\n", tc.name, err)
+		} else if string(decoded) == originalText {
+			fmt.Printf("✓ %s encoding verified\n", tc.name)
+		} else {
+			fmt.Printf("❌ %s encoding mismatch\n", tc.name)
 		}
 	}
-	
-	fmt.Println("\n=== Custom Encoding Examples ===")
-	
-	// TODO: Binary data encoding examples
-	testData := [][]byte{
-		[]byte("Short"),
-		[]byte("Medium length text for encoding"),
-		[]byte("Very long text that will demonstrate how different encoding methods handle longer data and show the differences in output length and format"),
-		[]byte{0x00, 0xFF, 0x7F, 0x80, 0x01}, // Binary data with special bytes
-	}
-	
-	fmt.Println("Encoding comparison:")
-	for i, data := range testData {
-		fmt.Printf("\nData %d: %q (length: %d)\n", i+1, data, len(data))
-		
-		// TODO: Compare different encodings
-		std64 := /* standard base64 */
-		url64 := /* URL-safe base64 */
-		raw64 := /* raw base64 */
-		hexEnc := /* hex encoding */
-		
-		fmt.Printf("  Standard Base64: %s (length: %d)\n", std64, len(std64))
-		fmt.Printf("  URL-safe Base64: %s (length: %d)\n", url64, len(url64))
-		fmt.Printf("  Raw Base64:      %s (length: %d)\n", raw64, len(raw64))
-		fmt.Printf("  Hex:             %s (length: %d)\n", hexEnc, len(hexEnc))
-	}
-	
-	fmt.Println("\n=== Encoding Utilities ===")
-	
-	// TODO: Create utility functions for common encoding tasks
-	testStrings := []string{
-		"Simple text",
-		"Text with spaces and punctuation!",
-		"Unicode: 你好世界 🌍",
-		"Special chars: <>&\"'",
-	}
-	
-	fmt.Println("Utility function tests:")
-	for _, text := range testStrings {
-		fmt.Printf("\nOriginal: %s\n", text)
-		
-		// TODO: Test utility functions
-		encoded := /* encode for safe transmission */
-		fmt.Printf("Safe encoded: %s\n", encoded)
-		
-		decoded := /* decode safely */
-		fmt.Printf("Decoded back: %s\n", decoded)
-		
-		isEqual := /* check if original equals decoded */
-		fmt.Printf("Round-trip successful: %t\n", isEqual)
-	}
-}
-
-// TODO: Implement utility functions
-
-func encodeForTransmission(data string) string {
-	// TODO: Choose appropriate encoding for safe data transmission
-	// Use Base64 for general purpose, URL-safe for URLs
-}
-
-func decodeFromTransmission(encoded string) string {
-	// TODO: Decode data that was encoded for transmission
-}
-
-func isValidBase64(s string) bool {
-	// TODO: Check if string is valid Base64
-}
-
-func compareEncodingEfficiency(data []byte) {
-	// TODO: Compare different encoding methods for efficiency
-	fmt.Printf("Original size: %d bytes\n", len(data))
-	
-	// Calculate and compare encoded sizes
 }

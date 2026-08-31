@@ -1,240 +1,426 @@
-// tree_traversal.go
+//go:build ignore
+// +build ignore
+
+// tree_traversal.go - SOLUTION
 // Learn binary tree data structure and traversal algorithms
 
 package main
 
 import (
 	"fmt"
-	"strconv"
+	"math"
 )
 
-// TODO: Define TreeNode struct
+// Define TreeNode struct
 type TreeNode struct {
-	// TODO: Add fields for value, left child, right child
+	Value int
+	Left  *TreeNode
+	Right *TreeNode
 }
 
-// TODO: Define BinaryTree struct
+// Define BinaryTree struct
 type BinaryTree struct {
-	// TODO: Add root field
+	Root *TreeNode
 }
 
 func main() {
 	fmt.Println("=== Binary Tree Traversal ===")
-	
-	// TODO: Create a sample binary tree
+
+	// Create a sample binary tree
 	//        4
 	//       / \
 	//      2   6
 	//     / \ / \
 	//    1  3 5  7
 	tree := &BinaryTree{}
-	
-	// TODO: Insert nodes to build the tree above
+
+	// Insert nodes to build the tree above
 	values := []int{4, 2, 6, 1, 3, 5, 7}
 	for _, val := range values {
-		/* insert value into tree */
+		tree.Insert(val)
 	}
-	
+
 	fmt.Printf("Built tree with values: %v\n", values)
-	
-	// TODO: Demonstrate different traversal methods
+
+	// Demonstrate different traversal methods
 	fmt.Println("\n=== Tree Traversal Methods ===")
-	
+
 	fmt.Print("In-Order (Left-Root-Right): ")
-	/* call inorder traversal */
-	fmt.Println()
-	
+	fmt.Println(tree.InOrderTraversal())
+
 	fmt.Print("Pre-Order (Root-Left-Right): ")
-	/* call preorder traversal */
-	fmt.Println()
-	
+	fmt.Println(tree.PreOrderTraversal())
+
 	fmt.Print("Post-Order (Left-Right-Root): ")
-	/* call postorder traversal */
-	fmt.Println()
-	
+	fmt.Println(tree.PostOrderTraversal())
+
 	fmt.Print("Level-Order (Breadth-First): ")
-	/* call level order traversal */
-	fmt.Println()
-	
-	// TODO: Tree operations
+	fmt.Println(tree.LevelOrderTraversal())
+
+	// Tree operations
 	fmt.Println("\n=== Tree Operations ===")
-	
+
 	searchValue := 5
-	found := /* search for value */
+	found := tree.Search(searchValue)
 	fmt.Printf("Search for %d: %t\n", searchValue, found)
-	
-	height := /* calculate tree height */
+
+	height := tree.Height()
 	fmt.Printf("Tree height: %d\n", height)
-	
-	size := /* count total nodes */
+
+	size := tree.Size()
 	fmt.Printf("Tree size: %d nodes\n", size)
-	
-	minVal := /* find minimum value */
-	maxVal := /* find maximum value */
+
+	minVal := tree.FindMin()
+	maxVal := tree.FindMax()
 	fmt.Printf("Min value: %d, Max value: %d\n", minVal, maxVal)
-	
-	// TODO: Tree validation
+
+	// Tree validation
 	fmt.Println("\n=== Tree Validation ===")
-	
-	isValid := /* check if tree is valid BST */
+
+	isValid := tree.IsValidBST()
 	fmt.Printf("Is valid BST: %t\n", isValid)
-	
-	isBalanced := /* check if tree is balanced */
+
+	isBalanced := tree.IsBalanced()
 	fmt.Printf("Is balanced: %t\n", isBalanced)
-	
-	// TODO: Tree modification
+
+	// Tree modification
 	fmt.Println("\n=== Tree Modification ===")
-	
+
 	fmt.Println("Original in-order:", tree.InOrderTraversal())
-	
-	// TODO: Delete a node
+
+	// Delete a node
 	deleteValue := 2
 	fmt.Printf("Deleting node with value %d\n", deleteValue)
-	/* delete node */
-	
+	tree.Delete(deleteValue)
+
 	fmt.Println("After deletion:", tree.InOrderTraversal())
-	
-	// TODO: Demonstrate tree rotations
+
+	// Demonstrate tree rotations
 	fmt.Println("\n=== Tree Rotations (for balancing) ===")
-	
+
 	// Create unbalanced tree
 	unbalanced := &BinaryTree{}
 	for _, val := range []int{1, 2, 3, 4, 5} {
 		unbalanced.Insert(val)
 	}
-	
+
 	fmt.Printf("Unbalanced tree height: %d\n", unbalanced.Height())
 	fmt.Println("Unbalanced in-order:", unbalanced.InOrderTraversal())
-	
-	// TODO: Show how rotations can balance the tree
+
+	// Show how rotations can balance the tree
 	fmt.Println("After right rotation on root:")
-	/* perform rotation and show result */
+	unbalanced.Root = unbalanced.RotateRight(unbalanced.Root)
+	fmt.Printf("New height: %d\n", unbalanced.Height())
+	fmt.Println("After rotation:", unbalanced.InOrderTraversal())
+
+	fmt.Println("\n=== Tree Structure ===")
+	tree.PrintTree()
 }
 
-// TODO: Tree methods
+// Tree methods
 
 func (bt *BinaryTree) Insert(value int) {
-	// TODO: Insert value into BST maintaining order
+	bt.Root = bt.insertNode(bt.Root, value)
 }
 
 func (bt *BinaryTree) insertNode(node *TreeNode, value int) *TreeNode {
-	// TODO: Recursive helper for insertion
+	if node == nil {
+		return &TreeNode{Value: value}
+	}
+
+	if value < node.Value {
+		node.Left = bt.insertNode(node.Left, value)
+	} else if value > node.Value {
+		node.Right = bt.insertNode(node.Right, value)
+	}
+	// If value == node.Value, don't insert duplicates
+
+	return node
 }
 
 func (bt *BinaryTree) Search(value int) bool {
-	// TODO: Search for value in BST
+	return bt.searchNode(bt.Root, value)
 }
 
 func (bt *BinaryTree) searchNode(node *TreeNode, value int) bool {
-	// TODO: Recursive helper for search
+	if node == nil {
+		return false
+	}
+
+	if value == node.Value {
+		return true
+	} else if value < node.Value {
+		return bt.searchNode(node.Left, value)
+	} else {
+		return bt.searchNode(node.Right, value)
+	}
 }
 
 func (bt *BinaryTree) Delete(value int) {
-	// TODO: Delete node with given value
+	bt.Root = bt.deleteNode(bt.Root, value)
 }
 
 func (bt *BinaryTree) deleteNode(node *TreeNode, value int) *TreeNode {
-	// TODO: Recursive helper for deletion
-	// Handle three cases: no children, one child, two children
+	if node == nil {
+		return nil
+	}
+
+	if value < node.Value {
+		node.Left = bt.deleteNode(node.Left, value)
+	} else if value > node.Value {
+		node.Right = bt.deleteNode(node.Right, value)
+	} else {
+		// Node to be deleted found
+		if node.Left == nil {
+			return node.Right
+		} else if node.Right == nil {
+			return node.Left
+		}
+
+		// Node with two children
+		minRight := bt.findMin(node.Right)
+		node.Value = minRight.Value
+		node.Right = bt.deleteNode(node.Right, minRight.Value)
+	}
+
+	return node
 }
 
 func (bt *BinaryTree) findMin(node *TreeNode) *TreeNode {
-	// TODO: Find minimum value node in subtree
+	for node.Left != nil {
+		node = node.Left
+	}
+	return node
 }
 
-// TODO: Traversal methods
+// Traversal methods
 
 func (bt *BinaryTree) InOrderTraversal() []int {
-	// TODO: Return in-order traversal as slice
+	var result []int
+	bt.inOrderHelper(bt.Root, &result)
+	return result
 }
 
 func (bt *BinaryTree) inOrderHelper(node *TreeNode, result *[]int) {
-	// TODO: Recursive in-order helper
+	if node != nil {
+		bt.inOrderHelper(node.Left, result)
+		*result = append(*result, node.Value)
+		bt.inOrderHelper(node.Right, result)
+	}
 }
 
 func (bt *BinaryTree) PreOrderTraversal() []int {
-	// TODO: Return pre-order traversal as slice
+	var result []int
+	bt.preOrderHelper(bt.Root, &result)
+	return result
 }
 
 func (bt *BinaryTree) preOrderHelper(node *TreeNode, result *[]int) {
-	// TODO: Recursive pre-order helper
+	if node != nil {
+		*result = append(*result, node.Value)
+		bt.preOrderHelper(node.Left, result)
+		bt.preOrderHelper(node.Right, result)
+	}
 }
 
 func (bt *BinaryTree) PostOrderTraversal() []int {
-	// TODO: Return post-order traversal as slice
+	var result []int
+	bt.postOrderHelper(bt.Root, &result)
+	return result
 }
 
 func (bt *BinaryTree) postOrderHelper(node *TreeNode, result *[]int) {
-	// TODO: Recursive post-order helper
+	if node != nil {
+		bt.postOrderHelper(node.Left, result)
+		bt.postOrderHelper(node.Right, result)
+		*result = append(*result, node.Value)
+	}
 }
 
 func (bt *BinaryTree) LevelOrderTraversal() []int {
-	// TODO: Return level-order (BFS) traversal using queue
+	if bt.Root == nil {
+		return []int{}
+	}
+
+	var result []int
+	queue := []*TreeNode{bt.Root}
+
+	for len(queue) > 0 {
+		node := queue[0]
+		queue = queue[1:]
+
+		result = append(result, node.Value)
+
+		if node.Left != nil {
+			queue = append(queue, node.Left)
+		}
+		if node.Right != nil {
+			queue = append(queue, node.Right)
+		}
+	}
+
+	return result
 }
 
-// TODO: Tree analysis methods
+// Tree analysis methods
 
 func (bt *BinaryTree) Height() int {
-	// TODO: Calculate tree height
+	return bt.heightHelper(bt.Root)
 }
 
 func (bt *BinaryTree) heightHelper(node *TreeNode) int {
-	// TODO: Recursive helper for height calculation
+	if node == nil {
+		return -1 // Height of empty tree is -1
+	}
+
+	leftHeight := bt.heightHelper(node.Left)
+	rightHeight := bt.heightHelper(node.Right)
+
+	return 1 + max(leftHeight, rightHeight)
 }
 
 func (bt *BinaryTree) Size() int {
-	// TODO: Count total number of nodes
+	return bt.sizeHelper(bt.Root)
 }
 
 func (bt *BinaryTree) sizeHelper(node *TreeNode) int {
-	// TODO: Recursive helper for size calculation
+	if node == nil {
+		return 0
+	}
+
+	return 1 + bt.sizeHelper(node.Left) + bt.sizeHelper(node.Right)
 }
 
 func (bt *BinaryTree) FindMin() int {
-	// TODO: Find minimum value in tree
+	if bt.Root == nil {
+		return 0
+	}
+
+	node := bt.Root
+	for node.Left != nil {
+		node = node.Left
+	}
+	return node.Value
 }
 
 func (bt *BinaryTree) FindMax() int {
-	// TODO: Find maximum value in tree
+	if bt.Root == nil {
+		return 0
+	}
+
+	node := bt.Root
+	for node.Right != nil {
+		node = node.Right
+	}
+	return node.Value
 }
 
 func (bt *BinaryTree) IsValidBST() bool {
-	// TODO: Check if tree maintains BST property
+	return bt.isValidBSTHelper(bt.Root, math.MinInt32, math.MaxInt32)
 }
 
 func (bt *BinaryTree) isValidBSTHelper(node *TreeNode, min, max int) bool {
-	// TODO: Recursive helper with bounds checking
+	if node == nil {
+		return true
+	}
+
+	if node.Value <= min || node.Value >= max {
+		return false
+	}
+
+	return bt.isValidBSTHelper(node.Left, min, node.Value) &&
+		bt.isValidBSTHelper(node.Right, node.Value, max)
 }
 
 func (bt *BinaryTree) IsBalanced() bool {
-	// TODO: Check if tree is height-balanced
+	balanced, _ := bt.isBalancedHelper(bt.Root)
+	return balanced
 }
 
 func (bt *BinaryTree) isBalancedHelper(node *TreeNode) (bool, int) {
-	// TODO: Return (isBalanced, height) for efficiency
+	if node == nil {
+		return true, -1
+	}
+
+	leftBalanced, leftHeight := bt.isBalancedHelper(node.Left)
+	rightBalanced, rightHeight := bt.isBalancedHelper(node.Right)
+
+	balanced := leftBalanced && rightBalanced && abs(leftHeight-rightHeight) <= 1
+	height := 1 + max(leftHeight, rightHeight)
+
+	return balanced, height
 }
 
-// TODO: Tree rotation methods (for balancing)
+// Tree rotation methods (for balancing)
 
 func (bt *BinaryTree) RotateRight(node *TreeNode) *TreeNode {
-	// TODO: Perform right rotation for balancing
+	if node == nil || node.Left == nil {
+		return node
+	}
+
+	newRoot := node.Left
+	node.Left = newRoot.Right
+	newRoot.Right = node
+
+	return newRoot
 }
 
 func (bt *BinaryTree) RotateLeft(node *TreeNode) *TreeNode {
-	// TODO: Perform left rotation for balancing
+	if node == nil || node.Right == nil {
+		return node
+	}
+
+	newRoot := node.Right
+	node.Right = newRoot.Left
+	newRoot.Left = node
+
+	return newRoot
 }
 
-// TODO: Tree printing methods
+// Tree printing methods
 
 func (bt *BinaryTree) PrintTree() {
-	// TODO: Pretty print tree structure
+	if bt.Root == nil {
+		fmt.Println("Empty tree")
+		return
+	}
+	bt.printHelper(bt.Root, "", true)
 }
 
 func (bt *BinaryTree) printHelper(node *TreeNode, prefix string, isLast bool) {
-	// TODO: Recursive helper for tree printing
+	if node == nil {
+		return
+	}
+
+	// Print current node
+	fmt.Print(prefix)
+	if isLast {
+		fmt.Print("└── ")
+	} else {
+		fmt.Print("├── ")
+	}
+	fmt.Println(node.Value)
+
+	// Calculate prefix for children
+	var childPrefix string
+	if isLast {
+		childPrefix = prefix + "    "
+	} else {
+		childPrefix = prefix + "│   "
+	}
+
+	// Print children
+	if node.Left != nil || node.Right != nil {
+		if node.Right != nil {
+			bt.printHelper(node.Right, childPrefix, node.Left == nil)
+		}
+		if node.Left != nil {
+			bt.printHelper(node.Left, childPrefix, true)
+		}
+	}
 }
 
-// TODO: Utility functions
+// Utility functions
 
 func max(a, b int) int {
 	if a > b {

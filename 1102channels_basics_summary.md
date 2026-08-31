@@ -1,3 +1,9 @@
+---
+theme: default
+themeName: "默认主题"
+title: "1102channels_basics_summary"
+---
+
 # 11.2 Go Channel 基础 (Channels Basics)
 
 > Channel 是 Go 语言中 goroutine 之间通信的核心机制，遵循 "Do not communicate by sharing memory; instead, share memory by communicating" 的设计哲学。

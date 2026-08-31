@@ -1,17 +1,8 @@
-// interface_design.go
-// Fix interface pollution, producer-side interfaces, and over-engineering
-//
-// Go interfaces should be:
-// - Small (1-3 methods ideally)
-// - Defined by the CONSUMER, not the producer
-// - Return concrete types, not interfaces
-//
-// This code has several interface design mistakes from "100 Go Mistakes":
-// 1. A bloated interface with too many methods (interface pollution)
-// 2. Producer-side interfaces (defined next to the implementation)
-// 3. A function returning an interface instead of a concrete type
-//
-// Fix all the interface design problems.
+//go:build ignore
+// +build ignore
+
+// interface_design.go - SOLUTION
+// Fixed: Small consumer-side interfaces, concrete return types, no interface pollution.
 
 package main
 
@@ -20,30 +11,15 @@ import (
 	"strings"
 )
 
-// BUG 1: This interface is too large. No consumer needs all these methods.
-// TODO: Remove this bloated interface. Let consumers define what they need.
-type DataStore interface {
-	Get(key string) (string, bool)
-	Set(key string, value string)
-	Delete(key string)
-	Keys() []string
-	Values() []string
-	Len() int
-	Clear()
-	Contains(key string) bool
-	Merge(other DataStore)
-}
+// Fixed: No bloated DataStore interface. The concrete type stands on its own.
 
 // InMemoryStore is a simple key-value store.
-// BUG 2: This implements the bloated DataStore interface unnecessarily.
-// A concrete type should just have methods - no interface needed at definition site.
 type InMemoryStore struct {
 	data map[string]string
 }
 
-// BUG 3: This returns an interface instead of the concrete type.
-// TODO: Return *InMemoryStore instead of DataStore.
-func NewInMemoryStore() DataStore {
+// Fixed: Returns concrete *InMemoryStore, not an interface.
+func NewInMemoryStore() *InMemoryStore {
 	return &InMemoryStore{data: make(map[string]string)}
 }
 
@@ -89,19 +65,15 @@ func (s *InMemoryStore) Contains(key string) bool {
 	return ok
 }
 
-func (s *InMemoryStore) Merge(other DataStore) {
-	for _, k := range other.Keys() {
-		v, _ := other.Get(k)
-		s.data[k] = v
-	}
+// --- Consumer-side interfaces: defined where they're USED, not where they're implemented ---
+
+// Setter is defined by the consumer that needs to write values.
+type Setter interface {
+	Set(key string, value string)
 }
 
-// --- Consumer code ---
-
-// BUG 4: This function accepts the bloated DataStore interface but only
-// uses Get and Set. It should define its own small interface.
-// TODO: Define a small consumer-side interface with just what this function needs.
-func cacheUserPreferences(store DataStore, userID string, prefs map[string]string) {
+// Fixed: Accepts a small consumer-side interface.
+func cacheUserPreferences(store Setter, userID string, prefs map[string]string) {
 	for key, val := range prefs {
 		fullKey := userID + ":" + key
 		store.Set(fullKey, val)
@@ -109,9 +81,13 @@ func cacheUserPreferences(store DataStore, userID string, prefs map[string]strin
 	fmt.Printf("Cached %d preferences for user %s\n", len(prefs), userID)
 }
 
-// BUG 5: This function accepts DataStore but only calls Get.
-// TODO: Define a tiny interface (single method) for this consumer.
-func lookupPreference(store DataStore, userID, key string) string {
+// Getter is defined by the consumer that needs to read a single value.
+type Getter interface {
+	Get(key string) (string, bool)
+}
+
+// Fixed: Accepts a single-method interface.
+func lookupPreference(store Getter, userID, key string) string {
 	fullKey := userID + ":" + key
 	val, ok := store.Get(fullKey)
 	if !ok {
@@ -120,11 +96,15 @@ func lookupPreference(store DataStore, userID, key string) string {
 	return val
 }
 
-// BUG 6: This function accepts DataStore but only needs Keys and Get.
-// TODO: Define a consumer-side interface for listing/reading.
-func printAllEntries(store DataStore, prefix string) {
+// KeyValueReader is defined by the consumer that needs to list and read.
+type KeyValueReader interface {
+	Keys() []string
+	Get(key string) (string, bool)
+}
+
+// Fixed: Accepts a small interface with just what it needs.
+func printAllEntries(store KeyValueReader, prefix string) {
 	keys := store.Keys()
-	// Sort for deterministic output
 	sortKeys(keys)
 	for _, k := range keys {
 		if strings.HasPrefix(k, prefix) {
@@ -134,7 +114,6 @@ func printAllEntries(store DataStore, prefix string) {
 	}
 }
 
-// Simple insertion sort for deterministic output (no sort import needed)
 func sortKeys(keys []string) {
 	for i := 1; i < len(keys); i++ {
 		for j := i; j > 0 && keys[j] < keys[j-1]; j-- {

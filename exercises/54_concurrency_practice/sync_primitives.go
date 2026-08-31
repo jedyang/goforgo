@@ -1,4 +1,7 @@
-// sync_primitives.go
+//go:build ignore
+// +build ignore
+
+// sync_primitives.go - SOLUTION
 // Learn correct usage of sync primitives and avoid subtle concurrency bugs
 //
 // Mistakes #71-74 from "100 Go Mistakes":
@@ -17,39 +20,28 @@ import (
 
 // === Part 1: WaitGroup Pitfalls (Mistake #71) ===
 
-// processJobs launches a goroutine for each job.
-//
-// BUG: wg.Add(1) is called INSIDE the goroutine. This creates a race:
-// the main goroutine might reach wg.Wait() before the child goroutine
-// has called wg.Add(1), causing Wait to return too early.
-//
-// TODO: Move wg.Add(1) BEFORE the go statement so the counter is
-// incremented before the goroutine starts.
+// FIX: wg.Add(1) is called BEFORE the goroutine is launched
 func processJobs(jobs []string) []string {
 	var wg sync.WaitGroup
 	ch := make(chan string, len(jobs))
 
 	for _, job := range jobs {
+		wg.Add(1) // FIX: Add before go statement
 		go func(j string) {
-			wg.Add(1) // BUG: Add inside goroutine - race with Wait!
 			defer wg.Done()
 			ch <- fmt.Sprintf("done: %s", j)
 		}(job)
 	}
 
 	wg.Wait()
+	close(ch)
 
-	// Drain whatever results made it into the buffered channel
 	var results []string
-	for {
-		select {
-		case r := <-ch:
-			results = append(results, r)
-		default:
-			sort.Strings(results)
-			return results
-		}
+	for r := range ch {
+		results = append(results, r)
 	}
+	sort.Strings(results)
+	return results
 }
 
 // === Part 2: sync.Cond Misuse (Mistake #72) ===
@@ -75,33 +67,21 @@ func (wq *WorkQueue) Enqueue(item string) {
 	wq.cond.Signal()
 }
 
-// Close marks the queue as done and wakes ALL waiting consumers.
-//
-// BUG: Uses Signal() which only wakes ONE waiter. If multiple consumers
-// are waiting, some will never wake up.
-//
-// TODO: Use Broadcast() instead of Signal() to wake ALL waiting consumers.
+// FIX: Use Broadcast to wake ALL waiting consumers when closing
 func (wq *WorkQueue) Close() {
 	wq.mu.Lock()
 	wq.done = true
 	wq.mu.Unlock()
-	wq.cond.Signal() // BUG: Only wakes one consumer!
+	wq.cond.Broadcast() // FIX: Wake all consumers, not just one
 }
 
-// Dequeue waits for an item or returns ("", false) when the queue is closed.
-//
-// BUG: Uses if instead of for when checking the condition. After being
-// woken by Signal/Broadcast, the condition might not actually be true
-// (spurious wakeup or another consumer took the item).
-//
-// TODO: Change the if to a for loop to re-check the condition after wakeup.
+// FIX: Use for loop instead of if to re-check condition after wakeup
 func (wq *WorkQueue) Dequeue() (string, bool) {
 	wq.mu.Lock()
 	defer wq.mu.Unlock()
 
-	// BUG: Should be a for loop, not if.
-	// After waking up, another consumer might have taken the item.
-	if len(wq.items) == 0 && !wq.done {
+	// FIX: for loop handles spurious wakeups and stolen items
+	for len(wq.items) == 0 && !wq.done {
 		wq.cond.Wait()
 	}
 
@@ -120,23 +100,17 @@ type task struct {
 	fail bool
 }
 
-// runTasks executes tasks concurrently and should return the first error.
-//
-// BUG: Errors from goroutines are printed but not returned. The caller
-// has no way to know that something failed.
-//
-// TODO: Use a buffered error channel to collect the first error.
-// Return it instead of nil.
+// FIX: Use a buffered error channel to capture the first error
 func runTasks(tasks []task) error {
 	var wg sync.WaitGroup
+	errCh := make(chan error, len(tasks)) // FIX: Channel to collect errors
 
 	for _, t := range tasks {
 		wg.Add(1)
 		go func(t task) {
 			defer wg.Done()
 			if t.fail {
-				// BUG: Error is printed but lost! Caller never sees it.
-				fmt.Printf("task %s: error occurred\n", t.name)
+				errCh <- fmt.Errorf("task %s failed", t.name)
 			} else {
 				fmt.Printf("task %s: succeeded\n", t.name)
 			}
@@ -144,7 +118,13 @@ func runTasks(tasks []task) error {
 	}
 
 	wg.Wait()
-	return nil // BUG: Always returns nil even when tasks failed
+	close(errCh)
+
+	// FIX: Return the first error if any
+	for err := range errCh {
+		return err
+	}
+	return nil
 }
 
 // === Part 4: Copying Sync Types (Mistake #74) ===
@@ -154,8 +134,8 @@ type SafeMap struct {
 	data map[string]int
 }
 
-func NewSafeMap() SafeMap {
-	return SafeMap{data: make(map[string]int)}
+func NewSafeMap() *SafeMap { // FIX: Return pointer
+	return &SafeMap{data: make(map[string]int)}
 }
 
 func (m *SafeMap) Set(key string, val int) {
@@ -171,13 +151,8 @@ func (m *SafeMap) Get(key string) (int, bool) {
 	return v, ok
 }
 
-// populateMap writes values into the map concurrently.
-//
-// BUG: SafeMap is passed by value, copying the RWMutex. The copy's mutex
-// is independent from the original, so concurrent access is unprotected.
-//
-// TODO: Pass *SafeMap (pointer) instead of SafeMap (value).
-func populateMap(m SafeMap, n int) {
+// FIX: Accept *SafeMap (pointer) so the mutex is not copied
+func populateMap(m *SafeMap, n int) {
 	var wg sync.WaitGroup
 	for i := 0; i < n; i++ {
 		wg.Add(1)

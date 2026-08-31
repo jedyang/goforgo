@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 // udp_communication.go
 // Learn UDP networking for connectionless communication
 
@@ -19,9 +22,9 @@ func main() {
 	fmt.Println("2. Start UDP client")
 	fmt.Print("Enter choice (1 or 2): ")
 	
-	// TODO: Read user choice
+	// Read user choice
 	reader := bufio.NewReader(os.Stdin)
-	choice, _ := /* read line from reader */
+	choice, _ := reader.ReadString('\n')
 	choice = strings.TrimSpace(choice)
 	
 	switch choice {
@@ -38,46 +41,47 @@ func main() {
 func startUDPServer() {
 	fmt.Println("\n=== Starting UDP Server ===")
 	
-	// TODO: Resolve UDP address
-	addr, err := /* resolve UDP address "localhost:8081" */
+	// Listen on UDP port 8080
+	addr, err := net.ResolveUDPAddr("udp", ":8080")
 	if err != nil {
-		fmt.Printf("Error resolving address: %v\n", err)
+		fmt.Printf("Error resolving UDP address: %v\n", err)
 		return
 	}
 	
-	// TODO: Listen on UDP port
-	conn, err := /* listen on UDP address */
+	conn, err := net.ListenUDP("udp", addr)
 	if err != nil {
-		fmt.Printf("Error starting UDP server: %v\n", err)
+		fmt.Printf("Error listening on UDP: %v\n", err)
 		return
 	}
 	defer conn.Close()
 	
-	fmt.Println("UDP Server listening on localhost:8081")
-	fmt.Println("Waiting for UDP packets...")
+	fmt.Println("UDP server listening on :8080")
+	fmt.Println("Send messages from clients. Type 'quit' to stop.")
 	
-	// TODO: Buffer for receiving messages
 	buffer := make([]byte, 1024)
 	
 	for {
-		// TODO: Read UDP packet
-		n, clientAddr, err := /* read from UDP connection */
+		// Read from UDP connection
+		n, clientAddr, err := conn.ReadFromUDP(buffer)
 		if err != nil {
-			fmt.Printf("Error reading UDP packet: %v\n", err)
+			fmt.Printf("Error reading UDP message: %v\n", err)
 			continue
 		}
 		
-		// TODO: Process received message
 		message := string(buffer[:n])
 		fmt.Printf("Received from %s: %s\n", clientAddr, message)
 		
-		// TODO: Send response back to client
-		timestamp := time.Now().Format("15:04:05")
-		response := fmt.Sprintf("[%s] UDP Echo: %s", timestamp, message)
-		
-		/* write response to client address */
+		// Echo back to client
+		response := fmt.Sprintf("Server received: %s", message)
+		_, err = conn.WriteToUDP([]byte(response), clientAddr)
 		if err != nil {
 			fmt.Printf("Error sending response: %v\n", err)
+		}
+		
+		// Check for quit command
+		if strings.TrimSpace(message) == "quit" {
+			fmt.Println("Server shutting down...")
+			break
 		}
 	}
 }
@@ -85,47 +89,52 @@ func startUDPServer() {
 func startUDPClient() {
 	fmt.Println("\n=== Starting UDP Client ===")
 	
-	// TODO: Resolve server address
-	serverAddr, err := /* resolve UDP address "localhost:8081" */
+	// Connect to UDP server
+	serverAddr, err := net.ResolveUDPAddr("udp", "localhost:8080")
 	if err != nil {
 		fmt.Printf("Error resolving server address: %v\n", err)
 		return
 	}
 	
-	// TODO: Create UDP connection
-	conn, err := /* dial UDP to server */
+	conn, err := net.DialUDP("udp", nil, serverAddr)
 	if err != nil {
-		fmt.Printf("Error creating UDP connection: %v\n", err)
+		fmt.Printf("Error connecting to server: %v\n", err)
 		return
 	}
 	defer conn.Close()
 	
-	fmt.Println("Connected to UDP server!")
-	fmt.Println("Type messages to send (type 'quit' to exit):")
+	fmt.Println("Connected to UDP server at localhost:8080")
+	fmt.Println("Type messages to send. Type 'quit' to exit.")
 	
-	// TODO: Create input scanner
-	scanner := bufio.NewScanner(os.Stdin)
+	reader := bufio.NewReader(os.Stdin)
 	
-	for /* scan user input */ {
-		input := /* get input text */
-		
-		// TODO: Check for quit command
-		if /* input is "quit" */ {
+	for {
+		// Read user input
+		fmt.Print("Client> ")
+		message, err := reader.ReadString('\n')
+		if err != nil {
+			fmt.Printf("Error reading input: %v\n", err)
 			break
 		}
 		
-		// TODO: Send message to server
-		_, err := /* write input to connection */
+		message = strings.TrimSpace(message)
+		if message == "quit" {
+			// Send quit message to server
+			conn.Write([]byte(message))
+			break
+		}
+		
+		// Send message to server
+		_, err = conn.Write([]byte(message))
 		if err != nil {
 			fmt.Printf("Error sending message: %v\n", err)
 			continue
 		}
 		
-		// TODO: Read response from server
+		// Read response from server
+		conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 		buffer := make([]byte, 1024)
-		/* set read deadline */
-		
-		n, err := /* read from connection */
+		n, err := conn.Read(buffer)
 		if err != nil {
 			fmt.Printf("Error reading response: %v\n", err)
 			continue
@@ -135,26 +144,57 @@ func startUDPClient() {
 		fmt.Printf("Server: %s\n", response)
 	}
 	
-	fmt.Println("UDP Client disconnected")
+	fmt.Println("Client disconnected.")
 }
 
-func demonstrateUDPBroadcast() {
+func demonstrateBroadcast() {
 	fmt.Println("\n=== UDP Broadcast Demo ===")
 	
-	// TODO: Create UDP connection for broadcasting
-	conn, err := /* dial UDP to broadcast address */
+	// Create UDP connection for broadcasting
+	conn, err := net.Dial("udp", "255.255.255.255:9999")
 	if err != nil {
 		fmt.Printf("Error creating broadcast connection: %v\n", err)
 		return
 	}
 	defer conn.Close()
 	
-	// TODO: Enable broadcast
-	/* set broadcast socket option */
-	
-	// TODO: Send broadcast message
-	message := "Hello from UDP broadcast!"
-	/* write message to connection */
+	// Send broadcast message
+	message := "Hello, everyone! This is a broadcast message."
+	_, err = conn.Write([]byte(message))
+	if err != nil {
+		fmt.Printf("Error sending broadcast: %v\n", err)
+		return
+	}
 	
 	fmt.Println("Broadcast message sent!")
+}
+
+func demonstrateMulticast() {
+	fmt.Println("\n=== UDP Multicast Demo ===")
+	
+	// Multicast address (224.0.0.0 to 239.255.255.255)
+	multicastAddr := "224.1.1.1:9999"
+	
+	addr, err := net.ResolveUDPAddr("udp", multicastAddr)
+	if err != nil {
+		fmt.Printf("Error resolving multicast address: %v\n", err)
+		return
+	}
+	
+	conn, err := net.DialUDP("udp", nil, addr)
+	if err != nil {
+		fmt.Printf("Error creating multicast connection: %v\n", err)
+		return
+	}
+	defer conn.Close()
+	
+	// Send multicast message
+	message := "Hello, multicast group!"
+	_, err = conn.Write([]byte(message))
+	if err != nil {
+		fmt.Printf("Error sending multicast: %v\n", err)
+		return
+	}
+	
+	fmt.Println("Multicast message sent!")
 }

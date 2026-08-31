@@ -1,141 +1,230 @@
-// linked_list.go
+// linked_list.go - SOLUTION
 // Implement a singly linked list data structure
 
 package main
 
 import "fmt"
 
-// TODO: Define Node structure
+// Node structure
 type Node struct {
 	Data int
 	Next *Node
 }
 
-// TODO: Define LinkedList structure
+// LinkedList structure
 type LinkedList struct {
 	Head *Node
 	Size int
 }
 
-// TODO: Create new linked list
+// Create new linked list
 func NewLinkedList() *LinkedList {
-	// Return new empty linked list
+	return &LinkedList{Head: nil, Size: 0}
 }
 
-// TODO: Add element to front
+// Add element to front
 func (ll *LinkedList) AddFront(data int) {
-	// Create new node
-	// Set as new head
-	// Update size
+	newNode := &Node{Data: data, Next: ll.Head}
+	ll.Head = newNode
+	ll.Size++
 }
 
-// TODO: Add element to back
+// Add element to back
 func (ll *LinkedList) AddBack(data int) {
-	// Create new node
-	// If empty, set as head
-	// Otherwise traverse to end and add
-	// Update size
+	newNode := &Node{Data: data, Next: nil}
+	
+	if ll.Head == nil {
+		ll.Head = newNode
+	} else {
+		current := ll.Head
+		for current.Next != nil {
+			current = current.Next
+		}
+		current.Next = newNode
+	}
+	ll.Size++
 }
 
-// TODO: Remove from front
+// Remove from front
 func (ll *LinkedList) RemoveFront() (int, bool) {
-	// Check if empty
-	// Get head data
-	// Update head to next
-	// Update size
-	// Return data and success
+	if ll.Head == nil {
+		return 0, false
+	}
+	
+	data := ll.Head.Data
+	ll.Head = ll.Head.Next
+	ll.Size--
+	return data, true
 }
 
-// TODO: Remove from back
+// Remove from back
 func (ll *LinkedList) RemoveBack() (int, bool) {
-	// Check if empty
-	// Handle single element case
-	// Traverse to second-to-last node
-	// Remove last node
-	// Update size
-	// Return data and success
+	if ll.Head == nil {
+		return 0, false
+	}
+	
+	if ll.Head.Next == nil {
+		data := ll.Head.Data
+		ll.Head = nil
+		ll.Size--
+		return data, true
+	}
+	
+	current := ll.Head
+	for current.Next.Next != nil {
+		current = current.Next
+	}
+	
+	data := current.Next.Data
+	current.Next = nil
+	ll.Size--
+	return data, true
 }
 
-// TODO: Find element
+// Find element
 func (ll *LinkedList) Find(data int) bool {
-	// Traverse list looking for data
-	// Return true if found
+	current := ll.Head
+	for current != nil {
+		if current.Data == data {
+			return true
+		}
+		current = current.Next
+	}
+	return false
 }
 
-// TODO: Remove specific element
+// Remove specific element
 func (ll *LinkedList) Remove(data int) bool {
-	// Handle empty list
-	// Handle head removal
-	// Traverse to find element
-	// Remove element if found
-	// Update size
-	// Return success
+	if ll.Head == nil {
+		return false
+	}
+	
+	if ll.Head.Data == data {
+		ll.Head = ll.Head.Next
+		ll.Size--
+		return true
+	}
+	
+	current := ll.Head
+	for current.Next != nil {
+		if current.Next.Data == data {
+			current.Next = current.Next.Next
+			ll.Size--
+			return true
+		}
+		current = current.Next
+	}
+	return false
 }
 
-// TODO: Get element at index
+// Get element at index
 func (ll *LinkedList) Get(index int) (int, bool) {
-	// Check bounds
-	// Traverse to index
-	// Return data
+	if index < 0 || index >= ll.Size {
+		return 0, false
+	}
+	
+	current := ll.Head
+	for i := 0; i < index; i++ {
+		current = current.Next
+	}
+	return current.Data, true
 }
 
-// TODO: Insert at index
+// Insert at index
 func (ll *LinkedList) Insert(index int, data int) bool {
-	// Check bounds
-	// Handle insertion at head
-	// Traverse to position
-	// Insert new node
-	// Update size
+	if index < 0 || index > ll.Size {
+		return false
+	}
+	
+	if index == 0 {
+		ll.AddFront(data)
+		return true
+	}
+	
+	newNode := &Node{Data: data}
+	current := ll.Head
+	for i := 0; i < index-1; i++ {
+		current = current.Next
+	}
+	
+	newNode.Next = current.Next
+	current.Next = newNode
+	ll.Size++
+	return true
 }
 
-// TODO: Convert to slice
+// Convert to slice
 func (ll *LinkedList) ToSlice() []int {
-	// Create slice
-	// Traverse and add elements
-	// Return slice
+	result := make([]int, 0, ll.Size)
+	current := ll.Head
+	for current != nil {
+		result = append(result, current.Data)
+		current = current.Next
+	}
+	return result
 }
 
-// TODO: Print list
+// Print list
 func (ll *LinkedList) Print() {
-	// Traverse and print elements
-	// Format: [1] -> [2] -> [3] -> nil
+	current := ll.Head
+	for current != nil {
+		fmt.Printf("[%d]", current.Data)
+		if current.Next != nil {
+			fmt.Print(" -> ")
+		}
+		current = current.Next
+	}
+	fmt.Println(" -> nil")
 }
 
-// TODO: Reverse the list
+// Reverse the list
 func (ll *LinkedList) Reverse() {
-	// Use three pointers: prev, current, next
-	// Reverse links while traversing
+	var prev *Node
+	current := ll.Head
+	
+	for current != nil {
+		next := current.Next
+		current.Next = prev
+		prev = current
+		current = next
+	}
+	
+	ll.Head = prev
 }
 
 func main() {
 	fmt.Println("=== Linked List Implementation ===")
 	
-	// TODO: Create new linked list
-	ll := /* create new linked list */
+	// Create new linked list
+	ll := NewLinkedList()
 	
 	fmt.Println("Adding elements to front and back...")
 	
-	// TODO: Add elements
-	// Add 1, 2, 3 to front
-	// Add 4, 5, 6 to back
+	// Add elements
+	ll.AddFront(3)
+	ll.AddFront(2)
+	ll.AddFront(1)
+	ll.AddBack(4)
+	ll.AddBack(5)
+	ll.AddBack(6)
 	
 	fmt.Printf("List size: %d\n", ll.Size)
 	ll.Print()
 	
 	fmt.Println("\n=== Finding Elements ===")
 	
-	// TODO: Search for elements
+	// Search for elements
 	searchValues := []int{1, 3, 5, 7}
 	for _, val := range searchValues {
-		found := /* search for val */
+		found := ll.Find(val)
 		fmt.Printf("Find %d: %t\n", val, found)
 	}
 	
 	fmt.Println("\n=== Getting Elements by Index ===")
 	
-	// TODO: Get elements by index
+	// Get elements by index
 	for i := 0; i < ll.Size+2; i++ {
-		if val, ok := /* get element at index i */; ok {
+		if val, ok := ll.Get(i); ok {
 			fmt.Printf("Index %d: %d\n", i, val)
 		} else {
 			fmt.Printf("Index %d: out of bounds\n", i)
@@ -144,26 +233,26 @@ func main() {
 	
 	fmt.Println("\n=== Removing Elements ===")
 	
-	// TODO: Remove from front and back
-	if val, ok := /* remove from front */; ok {
+	// Remove from front and back
+	if val, ok := ll.RemoveFront(); ok {
 		fmt.Printf("Removed from front: %d\n", val)
 	}
 	
-	if val, ok := /* remove from back */; ok {
+	if val, ok := ll.RemoveBack(); ok {
 		fmt.Printf("Removed from back: %d\n", val)
 	}
 	
 	ll.Print()
 	
-	// TODO: Remove specific element
+	// Remove specific element
 	fmt.Println("Removing element 3...")
-	success := /* remove element 3 */
+	success := ll.Remove(3)
 	fmt.Printf("Remove success: %t\n", success)
 	ll.Print()
 	
 	fmt.Println("\n=== Inserting at Index ===")
 	
-	// TODO: Insert at various positions
+	// Insert at various positions
 	insertions := []struct{ index, value int }{
 		{0, 100},  // Insert at beginning
 		{2, 200},  // Insert in middle
@@ -171,7 +260,7 @@ func main() {
 	}
 	
 	for _, ins := range insertions {
-		success := /* insert ins.value at ins.index */
+		success := ll.Insert(ins.index, ins.value)
 		fmt.Printf("Insert %d at index %d: %t\n", ins.value, ins.index, success)
 		ll.Print()
 	}
@@ -181,13 +270,13 @@ func main() {
 	fmt.Println("Before reverse:")
 	ll.Print()
 	
-	/* reverse the list */
+	ll.Reverse()
 	
 	fmt.Println("After reverse:")
 	ll.Print()
 	
 	fmt.Println("\n=== Converting to Slice ===")
 	
-	slice := /* convert to slice */
+	slice := ll.ToSlice()
 	fmt.Printf("As slice: %v\n", slice)
 }

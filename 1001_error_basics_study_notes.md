@@ -1,3 +1,9 @@
+---
+theme: default
+themeName: "默认主题"
+title: "1001_error_basics_study_notes"
+---
+
 # 10.1 Go 错误处理基础学习笔记
 
 ## 1. error 接口与 errors.New — 创建和返回错误

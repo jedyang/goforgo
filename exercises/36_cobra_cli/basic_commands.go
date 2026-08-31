@@ -1,11 +1,5 @@
-// basic_commands.go
+// basic_commands.go - Solution
 // Learn to build command-line applications with Cobra
-//
-// Cobra is a library for creating powerful modern CLI applications.
-// It's used by many popular Go projects including Docker, Kubernetes,
-// and GitHub CLI. This exercise covers basic command creation and structure.
-//
-// I AM NOT DONE YET!
 
 package main
 
@@ -27,47 +21,31 @@ It shows how to create commands, handle arguments, and provide help text.`,
 }
 
 var versionCmd = &cobra.Command{
-	// TODO: Set the Use field to "version" 
-	// Use: ???,
-	
-	// TODO: Set the Short field to a brief description
-	// Short: ???,
-	
+	Use:   "version",
+	Short: "Print the version number",
 	Run: func(cmd *cobra.Command, args []string) {
-		// TODO: Print the version information
-		// fmt.Println(???)
+		fmt.Println("MyApp v1.0.0")
 	},
 }
 
 var greetCmd = &cobra.Command{
-	// TODO: Set the Use field to "greet [name]"
-	// Use: ???,
-	
-	// TODO: Set the Short field to describe greeting functionality
-	// Short: ???,
-	
-	// TODO: Set the Args field to require exactly one argument
-	// Args: cobra.???,
-	
+	Use:   "greet [name]",
+	Short: "Greet someone by name",
+	Args:  cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
-		// TODO: Get the name from args[0] and print a greeting
-		// name := args[???]
-		// fmt.Printf(???, ???)
+		name := args[0]
+		fmt.Printf("Hello, %s!\n", name)
 	},
 }
 
 func init() {
-	// TODO: Add the version command to the root command
-	// rootCmd.AddCommand(???)
-	
-	// TODO: Add the greet command to the root command
-	// rootCmd.AddCommand(???)
+	rootCmd.AddCommand(versionCmd)
+	rootCmd.AddCommand(greetCmd)
 }
 
 func main() {
-	// TODO: Execute the root command and handle any errors
-	// if err := rootCmd.Execute(); err != nil {
-	//     fmt.Println(err)
-	//     os.Exit(???)
-	// }
+	if err := rootCmd.Execute(); err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
 }

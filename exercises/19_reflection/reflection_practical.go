@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 // reflection_practical.go
 // Learn practical reflection applications in Go
 
@@ -53,14 +56,14 @@ func main() {
 	
 	fmt.Println("\n=== Struct to Map Conversion ===")
 	
-	// TODO: Convert struct to map using reflection
-	userMap := /* convert user struct to map[string]interface{} */
+	// Convert struct to map using reflection
+	userMap := structToMap(user)
 	fmt.Println("User as map:")
 	for key, value := range userMap {
 		fmt.Printf("  %s: %v (%T)\n", key, value, value)
 	}
 	
-	productMap := /* convert product struct to map[string]interface{} */
+	productMap := structToMap(product)
 	fmt.Println("\nProduct as map:")
 	for key, value := range productMap {
 		fmt.Printf("  %s: %v (%T)\n", key, value, value)
@@ -68,18 +71,18 @@ func main() {
 	
 	fmt.Println("\n=== JSON Tag Processing ===")
 	
-	// TODO: Extract JSON field names using reflection
-	userJSONFields := /* extract JSON field names from user */
+	// Extract JSON field names using reflection
+	userJSONFields := extractJSONTags(user)
 	fmt.Printf("User JSON fields: %v\n", userJSONFields)
 	
-	productJSONFields := /* extract JSON field names from product */
+	productJSONFields := extractJSONTags(product)
 	fmt.Printf("Product JSON fields: %v\n", productJSONFields)
 	
 	fmt.Println("\n=== Validation Using Reflection ===")
 	
-	// TODO: Validate struct fields using validate tags
+	// Validate struct fields using validate tags
 	fmt.Println("Validating user:")
-	userErrors := /* validate user struct */
+	userErrors := validateStruct(user)
 	if len(userErrors) == 0 {
 		fmt.Println("  User is valid!")
 	} else {
@@ -97,40 +100,50 @@ func main() {
 	}
 	
 	fmt.Println("\nValidating invalid user:")
-	invalidErrors := /* validate invalidUser struct */
+	invalidErrors := validateStruct(invalidUser)
 	for field, err := range invalidErrors {
 		fmt.Printf("  %s: %s\n", field, err)
 	}
 	
 	fmt.Println("\n=== Dynamic Struct Creation ===")
 	
-	// TODO: Create struct type dynamically
-	dynamicType := /* create dynamic struct type with fields: Name (string), Value (int) */
+	// Create struct type dynamically
+	dynamicType := reflect.StructOf([]reflect.StructField{
+		{
+			Name: "Name",
+			Type: reflect.TypeOf(""),
+		},
+		{
+			Name: "Value",
+			Type: reflect.TypeOf(0),
+		},
+	})
 	
-	// TODO: Create instance of dynamic type
-	dynamicValue := /* create new instance of dynamic type */
+	// Create instance of dynamic type
+	dynamicValue := reflect.New(dynamicType).Elem()
 	
-	// TODO: Set field values using reflection
-	/* set Name field to "Dynamic Field" */
-	/* set Value field to 42 */
+	// Set field values using reflection
+	dynamicValue.FieldByName("Name").SetString("Dynamic Field")
+	dynamicValue.FieldByName("Value").SetInt(42)
 	
 	fmt.Printf("Dynamic struct: %+v\n", dynamicValue.Interface())
 	
 	fmt.Println("\n=== Method Invocation ===")
 	
-	// TODO: Call methods using reflection
-	methods := /* get methods of user */
-	fmt.Printf("User has %d methods:\n", methods.Len())
-	for i := 0; i < methods.Len(); i++ {
-		method := methods.Index(i)
-		fmt.Printf("  %s\n", method.Name())
+	// Call methods using reflection
+	userType := reflect.TypeOf(user)
+	fmt.Printf("User has %d methods:\n", userType.NumMethod())
+	for i := 0; i < userType.NumMethod(); i++ {
+		method := userType.Method(i)
+		fmt.Printf("  %s\n", method.Name)
 	}
 	
-	// TODO: Call String method if it exists
-	stringMethod := /* get String method from user */
+	// Call String method if it exists
+	userValue := reflect.ValueOf(user)
+	stringMethod := userValue.MethodByName("String")
 	if stringMethod.IsValid() {
-		// TODO: Call the method
-		result := /* call String method with no arguments */
+		// Call the method
+		result := stringMethod.Call(nil)
 		if len(result) > 0 {
 			fmt.Printf("User.String() result: %v\n", result[0].Interface())
 		}
@@ -138,28 +151,27 @@ func main() {
 	
 	fmt.Println("\n=== Field Modification ===")
 	
-	// TODO: Modify struct fields using reflection
+	// Modify struct fields using reflection
 	userCopy := user
-	/* get addressable value of userCopy */
-	userValue := reflect.ValueOf(&userCopy).Elem()
+	userValue = reflect.ValueOf(&userCopy).Elem()
 	
-	// TODO: Change Name field
-	nameField := /* get Name field */
+	// Change Name field
+	nameField := userValue.FieldByName("Name")
 	if nameField.CanSet() {
-		/* set Name to "Jane Doe" */
+		nameField.SetString("Jane Doe")
 		fmt.Printf("Changed name to: %s\n", userCopy.Name)
 	}
 	
-	// TODO: Change Age field
-	ageField := /* get Age field */
+	// Change Age field
+	ageField := userValue.FieldByName("Age")
 	if ageField.CanSet() {
-		/* set Age to 25 */
+		ageField.SetInt(25)
 		fmt.Printf("Changed age to: %d\n", userCopy.Age)
 	}
 	
 	fmt.Println("\n=== Type Analysis ===")
 	
-	// TODO: Analyze different types
+	// Analyze different types
 	values := []interface{}{
 		42,
 		"hello",
@@ -172,17 +184,16 @@ func main() {
 	}
 	
 	for i, value := range values {
-		/* analyze each value using reflection */
 		fmt.Printf("%d. %v\n", i+1, analyzeType(value))
 	}
 	
 	fmt.Println("\n=== Custom Marshal/Unmarshal ===")
 	
-	// TODO: Create custom JSON-like serialization
-	userSerialized := /* serialize user to custom format */
+	// Create custom JSON-like serialization
+	userSerialized := customSerialize(user)
 	fmt.Printf("Custom serialized user: %s\n", userSerialized)
 	
-	// TODO: Parse the serialized data back (simplified)
+	// Parse the serialized data back (simplified)
 	fmt.Println("Serialized fields:")
 	pairs := strings.Split(userSerialized, ",")
 	for _, pair := range pairs {
@@ -193,48 +204,47 @@ func main() {
 	
 	fmt.Println("\n=== Performance Comparison ===")
 	
-	// TODO: Compare reflection vs direct access performance
+	// Compare reflection vs direct access performance
 	iterations := 100000
 	
 	// Direct access
-	start := /* get current time */
+	start := time.Now()
 	for i := 0; i < iterations; i++ {
 		_ = user.Name
 		_ = user.Age
 		_ = user.Email
 	}
-	directTime := /* calculate elapsed time */
+	directTime := time.Since(start)
 	
 	// Reflection access
 	userVal := reflect.ValueOf(user)
-	start = /* get current time */
+	start = time.Now()
 	for i := 0; i < iterations; i++ {
 		_ = userVal.FieldByName("Name").String()
 		_ = int(userVal.FieldByName("Age").Int())
 		_ = userVal.FieldByName("Email").String()
 	}
-	reflectionTime := /* calculate elapsed time */
+	reflectionTime := time.Since(start)
 	
 	fmt.Printf("Direct access (%d iterations): %v\n", iterations, directTime)
 	fmt.Printf("Reflection access (%d iterations): %v\n", iterations, reflectionTime)
 	fmt.Printf("Reflection is %.2fx slower\n", float64(reflectionTime)/float64(directTime))
 }
 
-// TODO: Implement struct to map conversion
+// Implement struct to map conversion
 func structToMap(obj interface{}) map[string]interface{} {
 	result := make(map[string]interface{})
 	
-	/* get reflect value */
 	val := reflect.ValueOf(obj)
 	typ := reflect.TypeOf(obj)
 	
-	// TODO: Handle pointer types
+	// Handle pointer types
 	if val.Kind() == reflect.Ptr {
 		val = val.Elem()
 		typ = typ.Elem()
 	}
 	
-	// TODO: Iterate through fields
+	// Iterate through fields
 	for i := 0; i < val.NumField(); i++ {
 		field := val.Field(i)
 		fieldType := typ.Field(i)
@@ -244,27 +254,24 @@ func structToMap(obj interface{}) map[string]interface{} {
 			continue
 		}
 		
-		/* add field name and value to result map */
 		result[fieldType.Name] = field.Interface()
 	}
 	
 	return result
 }
 
-// TODO: Implement JSON tag extraction
+// Implement JSON tag extraction
 func extractJSONTags(obj interface{}) []string {
 	var tags []string
 	
-	/* get type of object */
 	typ := reflect.TypeOf(obj)
 	if typ.Kind() == reflect.Ptr {
 		typ = typ.Elem()
 	}
 	
-	// TODO: Extract JSON tags from struct fields
+	// Extract JSON tags from struct fields
 	for i := 0; i < typ.NumField(); i++ {
 		field := typ.Field(i)
-		/* get json tag */
 		jsonTag := field.Tag.Get("json")
 		
 		// Parse tag (remove omitempty, etc.)
@@ -279,11 +286,10 @@ func extractJSONTags(obj interface{}) []string {
 	return tags
 }
 
-// TODO: Implement struct validation
+// Implement struct validation
 func validateStruct(obj interface{}) map[string]string {
 	errors := make(map[string]string)
 	
-	/* get value and type */
 	val := reflect.ValueOf(obj)
 	typ := reflect.TypeOf(obj)
 	
@@ -292,12 +298,11 @@ func validateStruct(obj interface{}) map[string]string {
 		typ = typ.Elem()
 	}
 	
-	// TODO: Validate each field
+	// Validate each field
 	for i := 0; i < val.NumField(); i++ {
 		field := val.Field(i)
 		fieldType := typ.Field(i)
 		
-		/* get validate tag */
 		validateTag := fieldType.Tag.Get("validate")
 		if validateTag == "" {
 			continue
@@ -308,7 +313,6 @@ func validateStruct(obj interface{}) map[string]string {
 		for _, rule := range rules {
 			rule = strings.TrimSpace(rule)
 			
-			/* validate field based on rule */
 			if err := validateField(field, rule); err != "" {
 				errors[fieldType.Name] = err
 				break
@@ -319,11 +323,10 @@ func validateStruct(obj interface{}) map[string]string {
 	return errors
 }
 
-// TODO: Implement field validation
+// Implement field validation
 func validateField(field reflect.Value, rule string) string {
 	switch {
 	case rule == "required":
-		/* check if field is zero value */
 		if field.IsZero() {
 			return "field is required"
 		}
@@ -364,9 +367,8 @@ func validateField(field reflect.Value, rule string) string {
 	return ""
 }
 
-// TODO: Implement type analysis
+// Implement type analysis
 func analyzeType(value interface{}) string {
-	/* get type and value using reflection */
 	typ := reflect.TypeOf(value)
 	val := reflect.ValueOf(value)
 	
@@ -389,9 +391,8 @@ func analyzeType(value interface{}) string {
 	return analysis
 }
 
-// TODO: Implement custom serialization
+// Implement custom serialization
 func customSerialize(obj interface{}) string {
-	/* get value and type */
 	val := reflect.ValueOf(obj)
 	typ := reflect.TypeOf(obj)
 	
@@ -402,7 +403,7 @@ func customSerialize(obj interface{}) string {
 	
 	var parts []string
 	
-	// TODO: Serialize each field
+	// Serialize each field
 	for i := 0; i < val.NumField(); i++ {
 		field := val.Field(i)
 		fieldType := typ.Field(i)
@@ -411,7 +412,6 @@ func customSerialize(obj interface{}) string {
 			continue
 		}
 		
-		/* create field:value pair */
 		part := fmt.Sprintf("%s:%v", fieldType.Name, field.Interface())
 		parts = append(parts, part)
 	}

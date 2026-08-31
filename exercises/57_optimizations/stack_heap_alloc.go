@@ -1,19 +1,8 @@
-// stack_heap_alloc.go
-// Understand escape analysis and reduce heap allocations in Go.
-//
-// This exercise covers two important allocation concepts:
-//
-// 1. Escape analysis: The Go compiler decides whether a variable can live
-//    on the stack (cheap) or must escape to the heap (expensive GC pressure).
-//    When you store a pointer in a slice or map, it MUST escape to the heap
-//    because the compiler can't guarantee its lifetime. Returning values
-//    instead of pointers and avoiding unnecessary pointer storage keeps
-//    data on the stack.
-//
-// 2. Reducing allocations: In hot loops, allocating on every iteration
-//    creates GC pressure. Using sync.Pool to reuse objects avoids this.
-//
-// Fix the code to reduce heap allocations.
+//go:build ignore
+// +build ignore
+
+// stack_heap_alloc.go - SOLUTION
+// Heap allocations reduced through value slices and sync.Pool.
 
 package main
 
@@ -28,9 +17,7 @@ type Point struct {
 	X, Y float64
 }
 
-// collectPointsPtr creates points as pointers and stores them in a slice.
-// Storing pointers in a slice forces every Point to escape to the heap,
-// because the slice (and its contents) outlive the function that created them.
+// collectPointsPtr stores pointers (forces each Point to heap).
 func collectPointsPtr(n int) float64 {
 	points := make([]*Point, 0, n)
 	for i := 0; i < n; i++ {
@@ -45,16 +32,12 @@ func collectPointsPtr(n int) float64 {
 	return total
 }
 
-// collectPointsValue should create points by value, avoiding heap allocation.
-// TODO: Instead of storing *Point in a slice, store Point values directly.
-// A []Point slice stores values contiguously in memory - no pointer
-// indirection, no per-element heap allocation, better cache locality.
+// collectPointsValue stores values directly - no per-element heap allocs.
+// Fixed: []Point instead of []*Point, and Point{} instead of &Point{}.
 func collectPointsValue(n int) float64 {
-	// FIX: Change []*Point to []Point and store values instead of pointers.
-	// Replace &Point{...} with Point{...} (no address-of operator).
-	points := make([]*Point, 0, n)
+	points := make([]Point, 0, n)
 	for i := 0; i < n; i++ {
-		p := &Point{X: float64(i), Y: float64(i + 1)}
+		p := Point{X: float64(i), Y: float64(i + 1)}
 		points = append(points, p)
 	}
 
@@ -65,9 +48,6 @@ func collectPointsValue(n int) float64 {
 	return total
 }
 
-// BufferProcessor processes byte buffers through an interface.
-// Using an interface prevents the compiler from devirtualizing the call,
-// which forces the buffer argument to escape to the heap.
 type BufferProcessor interface {
 	Process(buf []byte) byte
 }
@@ -82,8 +62,6 @@ func (c *checksummer) Process(buf []byte) byte {
 	return sum
 }
 
-// allocateInLoop creates a new 1KB buffer on every iteration and passes
-// it through an interface method. Each buffer escapes to the heap.
 func allocateInLoop(proc BufferProcessor, iterations int) int {
 	total := 0
 	for i := 0; i < iterations; i++ {
@@ -95,25 +73,22 @@ func allocateInLoop(proc BufferProcessor, iterations int) int {
 	return total
 }
 
-// poolAllocateInLoop should use sync.Pool to reuse buffers.
-// TODO: Create a sync.Pool with a New function that returns make([]byte, 1_024).
-// In the loop, Get a buffer from the pool, use it, then Put it back.
-// This dramatically reduces total bytes allocated since buffers are reused.
+// poolAllocateInLoop reuses buffers via sync.Pool.
+// Fixed: pool.Get() reuses existing buffers, pool.Put() returns them.
 func poolAllocateInLoop(proc BufferProcessor, iterations int) int {
-	// FIX: Create a sync.Pool:
-	// pool := &sync.Pool{
-	//     New: func() any { return make([]byte, 1_024) },
-	// }
-	_ = sync.Pool{} // placeholder - replace with real pool
+	pool := &sync.Pool{
+		New: func() any {
+			return make([]byte, 1_024)
+		},
+	}
 
 	total := 0
 	for i := 0; i < iterations; i++ {
-		// FIX: Replace make() with pool.Get().([]byte)
-		buf := make([]byte, 1_024)
+		buf := pool.Get().([]byte)
 		buf[0] = byte(i % 256)
 		buf[1] = byte(i / 256 % 256)
 		total += int(proc.Process(buf))
-		// FIX: Add pool.Put(buf) here to return the buffer for reuse
+		pool.Put(buf)
 	}
 	return total
 }

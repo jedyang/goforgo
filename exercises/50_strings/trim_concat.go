@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 package main
 
 import (
@@ -6,16 +9,13 @@ import (
 	"time"
 )
 
-// 100 Go Mistakes #38, #39: Trim Confusion and Inefficient Concatenation
+// 100 Go Mistakes #38, #39: Trim Confusion and Inefficient Concatenation (Solution)
 //
-// This exercise covers two common string mistakes:
-// 1. Confusing TrimRight/TrimLeft (character set removal) with
-//    TrimSuffix/TrimPrefix (exact substring removal)
-// 2. Using += for string concatenation in loops (O(n^2) allocations)
-//
-// FIX both issues so the program prints correct results.
+// Fixed both issues:
+// 1. Use TrimSuffix/TrimPrefix instead of TrimRight/TrimLeft
+// 2. Use strings.Builder instead of += for loop concatenation
 
-// cleanFilenames demonstrates the TrimRight vs TrimSuffix confusion.
+// cleanFilenames uses TrimSuffix to correctly remove .txt extension.
 func cleanFilenames() {
 	filenames := []string{
 		"report.txt",
@@ -27,17 +27,13 @@ func cleanFilenames() {
 
 	fmt.Println("Removing .txt extension:")
 	for _, name := range filenames {
-		// BUG: TrimRight removes all trailing characters that appear
-		// in the cutset ".txt". This means it strips any trailing
-		// combination of '.', 't', 'x' — not just the suffix ".txt".
-		// For "index.html" it would strip the trailing 't' from "xt" match.
-		// FIX: Use strings.TrimSuffix to remove the exact suffix ".txt".
-		cleaned := strings.TrimRight(name, ".txt")
+		// Fixed: TrimSuffix removes the exact suffix ".txt".
+		cleaned := strings.TrimSuffix(name, ".txt")
 		fmt.Printf("  %s -> %s\n", name, cleaned)
 	}
 }
 
-// cleanPrefixes demonstrates TrimLeft vs TrimPrefix confusion.
+// cleanPrefixes uses TrimPrefix to correctly remove http:// prefix.
 func cleanPrefixes() {
 	paths := []string{
 		"http://example.com",
@@ -47,26 +43,21 @@ func cleanPrefixes() {
 
 	fmt.Println("Removing http:// prefix:")
 	for _, path := range paths {
-		// BUG: TrimLeft removes all leading characters in the cutset.
-		// For "https://secure.com", it strips 'h','t','p' individually,
-		// eating into "https" and producing garbled output.
-		// FIX: Use strings.TrimPrefix to remove the exact prefix "http://".
-		cleaned := strings.TrimLeft(path, "http://")
+		// Fixed: TrimPrefix removes the exact prefix "http://".
+		cleaned := strings.TrimPrefix(path, "http://")
 		fmt.Printf("  %s -> %s\n", path, cleaned)
 	}
 }
 
-// buildCSV shows inefficient string concatenation with +=.
+// buildCSV uses strings.Builder for efficient O(n) concatenation.
 func buildCSV(rows int) string {
-	// BUG: Using += in a loop creates a new string allocation on every
-	// iteration. For n rows this is O(n^2) because each += copies the
-	// entire accumulated string.
-	// FIX: Use strings.Builder for O(n) concatenation.
-	result := ""
+	// Fixed: strings.Builder minimizes allocations by growing an
+	// internal buffer. Each WriteString is amortized O(1).
+	var b strings.Builder
 	for i := 0; i < rows; i++ {
-		result += fmt.Sprintf("row_%d,value_%d\n", i, i*10)
+		b.WriteString(fmt.Sprintf("row_%d,value_%d\n", i, i*10))
 	}
-	return result
+	return b.String()
 }
 
 func main() {
@@ -94,8 +85,8 @@ func main() {
 
 	// Verify TrimSuffix behavior
 	fmt.Println()
-	test := strings.TrimRight("index.html", ".txt")
-	expected := "index.html" // .html should be untouched
+	test := strings.TrimSuffix("index.html", ".txt")
+	expected := "index.html"
 	if test == expected {
 		fmt.Println("PASS: TrimSuffix correctly leaves non-.txt files alone")
 	} else {

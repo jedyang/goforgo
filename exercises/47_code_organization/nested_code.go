@@ -1,13 +1,8 @@
-// nested_code.go
-// Refactor deeply nested code using early returns and guard clauses
-//
-// Deeply nested code is hard to read and maintain. The "happy path" gets
-// buried inside layers of indentation. Go's convention is to handle errors
-// and edge cases early with guard clauses, keeping the main logic at the
-// lowest indentation level.
-//
-// Refactor the processOrder function to use early returns instead of deep
-// nesting. The output must remain exactly the same.
+//go:build ignore
+// +build ignore
+
+// nested_code.go - SOLUTION
+// Refactored with early returns and guard clauses. Max nesting: 2 levels.
 
 package main
 
@@ -22,34 +17,31 @@ type Order struct {
 	Country  string
 }
 
-// TODO: Refactor this function to use early returns and guard clauses.
-// The function currently has 5 levels of nesting. Flatten it so the
-// deepest nesting is at most 2 levels (function body + one if/for).
-// The output must remain exactly the same!
+// Fixed: Guard clauses with early returns instead of deep nesting.
+// Each error case is handled at the top, and the happy path stays flat.
 func processOrder(order *Order) string {
-	if order != nil {
-		if order.Customer != "" {
-			if len(order.Items) > 0 {
-				if order.Total > 0 {
-					if order.Paid {
-						result := fmt.Sprintf("Order %d: Shipping %d items worth $%.2f to %s in %s",
-							order.ID, len(order.Items), order.Total, order.Customer, order.Country)
-						return result
-					} else {
-						return fmt.Sprintf("Order %d: Payment pending ($%.2f)", order.ID, order.Total)
-					}
-				} else {
-					return fmt.Sprintf("Order %d: Invalid total ($%.2f)", order.ID, order.Total)
-				}
-			} else {
-				return fmt.Sprintf("Order %d: No items in order", order.ID)
-			}
-		} else {
-			return "Error: Missing customer name"
-		}
-	} else {
+	if order == nil {
 		return "Error: Nil order"
 	}
+
+	if order.Customer == "" {
+		return "Error: Missing customer name"
+	}
+
+	if len(order.Items) == 0 {
+		return fmt.Sprintf("Order %d: No items in order", order.ID)
+	}
+
+	if order.Total <= 0 {
+		return fmt.Sprintf("Order %d: Invalid total ($%.2f)", order.ID, order.Total)
+	}
+
+	if !order.Paid {
+		return fmt.Sprintf("Order %d: Payment pending ($%.2f)", order.ID, order.Total)
+	}
+
+	return fmt.Sprintf("Order %d: Shipping %d items worth $%.2f to %s in %s",
+		order.ID, len(order.Items), order.Total, order.Customer, order.Country)
 }
 
 func main() {

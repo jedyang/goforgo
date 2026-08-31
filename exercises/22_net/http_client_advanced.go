@@ -1,240 +1,444 @@
-// http_client_advanced.go
+// http_client_advanced.go - SOLUTION
 // Learn advanced HTTP client features: custom transports, retries, timeouts, and middleware
 
 package main
 
 import (
-	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
+	"sync"
 	"time"
 )
 
-// TODO: Custom HTTP client with advanced configuration
+// Custom HTTP client with advanced configuration
 type AdvancedHTTPClient struct {
-	// TODO: Define fields for client configuration
+	client     *http.Client
+	maxRetries int
+	userAgent  string
 }
 
-// TODO: HTTP client builder pattern
+// HTTP client builder pattern
 type ClientBuilder struct {
-	// TODO: Define configuration fields
+	timeout    time.Duration
+	maxRetries int
+	userAgent  string
+	transport  http.RoundTripper
 }
 
-// TODO: Create new client builder
+// Create new client builder
 func NewClientBuilder() *ClientBuilder {
-	// TODO: Initialize builder with default values
+	return &ClientBuilder{
+		timeout:    30 * time.Second,
+		maxRetries: 3,
+		userAgent:  "AdvancedHTTPClient/1.0",
+		transport:  http.DefaultTransport,
+	}
 }
 
-// TODO: Builder methods for configuration
+// Builder methods for configuration
 func (cb *ClientBuilder) WithTimeout(timeout time.Duration) *ClientBuilder {
-	// TODO: Set timeout
+	cb.timeout = timeout
+	return cb
 }
 
 func (cb *ClientBuilder) WithRetries(maxRetries int) *ClientBuilder {
-	// TODO: Set max retries
+	cb.maxRetries = maxRetries
+	return cb
 }
 
 func (cb *ClientBuilder) WithUserAgent(userAgent string) *ClientBuilder {
-	// TODO: Set user agent
+	cb.userAgent = userAgent
+	return cb
 }
 
 func (cb *ClientBuilder) WithCustomTransport(transport http.RoundTripper) *ClientBuilder {
-	// TODO: Set custom transport
+	cb.transport = transport
+	return cb
 }
 
 func (cb *ClientBuilder) Build() *AdvancedHTTPClient {
-	// TODO: Build the HTTP client with configured options
+	return &AdvancedHTTPClient{
+		client: &http.Client{
+			Transport: cb.transport,
+			Timeout:   cb.timeout,
+		},
+		maxRetries: cb.maxRetries,
+		userAgent:  cb.userAgent,
+	}
 }
 
-// TODO: HTTP client methods
+// HTTP client methods
 func (c *AdvancedHTTPClient) Get(url string) (*http.Response, error) {
-	// TODO: Implement GET with retries and error handling
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", c.userAgent)
+	return c.DoWithRetry(req)
 }
 
 func (c *AdvancedHTTPClient) Post(url string, contentType string, body io.Reader) (*http.Response, error) {
-	// TODO: Implement POST with retries and error handling
+	req, err := http.NewRequest("POST", url, body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", contentType)
+	req.Header.Set("User-Agent", c.userAgent)
+	return c.DoWithRetry(req)
 }
 
 func (c *AdvancedHTTPClient) DoWithRetry(req *http.Request) (*http.Response, error) {
-	// TODO: Execute request with retry logic
+	var lastErr error
+
+	for attempt := 0; attempt <= c.maxRetries; attempt++ {
+		if attempt > 0 {
+			waitTime := time.Duration(math.Pow(2, float64(attempt-1))) * time.Second
+			time.Sleep(waitTime)
+		}
+
+		resp, err := c.client.Do(req)
+		if err == nil && resp.StatusCode < 500 {
+			return resp, nil
+		}
+
+		if resp != nil {
+			resp.Body.Close()
+		}
+		lastErr = err
+	}
+
+	return nil, fmt.Errorf("request failed after %d retries: %v", c.maxRetries, lastErr)
 }
 
-// TODO: Custom transport for logging requests
+// Custom transport for logging requests
 type LoggingTransport struct {
-	// TODO: Define fields for wrapping another transport
+	Transport http.RoundTripper
 }
 
-// TODO: Implement RoundTripper interface
+// Implement RoundTripper interface
 func (lt *LoggingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	// TODO: Log request details and delegate to wrapped transport
+	start := time.Now()
+	fmt.Printf("🔗 %s %s\n", req.Method, req.URL.String())
+
+	resp, err := lt.Transport.RoundTrip(req)
+	elapsed := time.Since(start)
+
+	if err != nil {
+		fmt.Printf("❌ Request failed in %v: %v\n", elapsed, err)
+	} else {
+		fmt.Printf("✅ Response %s in %v\n", resp.Status, elapsed)
+	}
+
+	return resp, err
 }
 
-// TODO: Custom transport for adding authentication
+// Custom transport for adding authentication
 type AuthTransport struct {
-	// TODO: Define fields for authentication
+	Transport http.RoundTripper
+	Token     string
 }
 
-// TODO: Implement RoundTripper interface for auth
+// Implement RoundTripper interface for auth
 func (at *AuthTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	// TODO: Add authentication headers and delegate
+	req.Header.Set("Authorization", "Bearer "+at.Token)
+	return at.Transport.RoundTrip(req)
 }
 
-// TODO: Rate limiting transport
+// Rate limiting transport
 type RateLimitTransport struct {
-	// TODO: Define fields for rate limiting
+	Transport http.RoundTripper
+	limiter   chan struct{}
 }
 
-// TODO: Implement RoundTripper interface for rate limiting
+func NewRateLimitTransport(transport http.RoundTripper, requestsPerSecond int) *RateLimitTransport {
+	limiter := make(chan struct{}, requestsPerSecond)
+
+	// Fill the limiter
+	for i := 0; i < requestsPerSecond; i++ {
+		limiter <- struct{}{}
+	}
+
+	// Refill the limiter every second
+	go func() {
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+
+		for range ticker.C {
+			select {
+			case limiter <- struct{}{}:
+			default:
+			}
+		}
+	}()
+
+	return &RateLimitTransport{
+		Transport: transport,
+		limiter:   limiter,
+	}
+}
+
+// Implement RoundTripper interface for rate limiting
 func (rt *RateLimitTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	// TODO: Implement rate limiting logic
+	<-rt.limiter // Wait for rate limit token
+	return rt.Transport.RoundTrip(req)
 }
 
-// TODO: Circuit breaker pattern implementation
+// Circuit breaker pattern implementation
 type CircuitBreaker struct {
-	// TODO: Define fields for circuit breaker state
+	mu           sync.Mutex
+	state        int
+	failures     int
+	threshold    int
+	timeout      time.Duration
+	lastFailTime time.Time
 }
 
-// TODO: Circuit breaker states
+// Circuit breaker states
 const (
-	// TODO: Define circuit breaker states (Closed, Open, HalfOpen)
+	StateClosed = iota
+	StateOpen
+	StateHalfOpen
 )
 
-// TODO: Circuit breaker methods
+// Circuit breaker methods
 func NewCircuitBreaker(threshold int, timeout time.Duration) *CircuitBreaker {
-	// TODO: Create new circuit breaker
+	return &CircuitBreaker{
+		state:     StateClosed,
+		threshold: threshold,
+		timeout:   timeout,
+	}
 }
 
 func (cb *CircuitBreaker) Call(fn func() error) error {
-	// TODO: Execute function with circuit breaker logic
+	cb.mu.Lock()
+	defer cb.mu.Unlock()
+
+	// Check if we should move from Open to Half-Open
+	if cb.state == StateOpen && time.Since(cb.lastFailTime) > cb.timeout {
+		cb.state = StateHalfOpen
+	}
+
+	// Reject calls in Open state
+	if cb.state == StateOpen {
+		return errors.New("circuit breaker is open")
+	}
+
+	// Execute the function
+	err := fn()
+
+	if err != nil {
+		cb.recordFailure()
+		return err
+	}
+
+	cb.recordSuccess()
+	return nil
 }
 
 func (cb *CircuitBreaker) recordSuccess() {
-	// TODO: Record successful call
+	cb.failures = 0
+	cb.state = StateClosed
 }
 
 func (cb *CircuitBreaker) recordFailure() {
-	// TODO: Record failed call
+	cb.failures++
+	cb.lastFailTime = time.Now()
+
+	if cb.failures >= cb.threshold {
+		cb.state = StateOpen
+	}
 }
 
-// TODO: Retry policy implementation
+// Retry policy implementation
 type RetryPolicy struct {
-	// TODO: Define retry configuration
+	maxRetries int
+	baseDelay  time.Duration
 }
 
 func NewRetryPolicy(maxRetries int, baseDelay time.Duration) *RetryPolicy {
-	// TODO: Create retry policy
+	return &RetryPolicy{
+		maxRetries: maxRetries,
+		baseDelay:  baseDelay,
+	}
 }
 
 func (rp *RetryPolicy) Execute(fn func() error) error {
-	// TODO: Execute function with retry logic and exponential backoff
+	var lastErr error
+
+	for attempt := 0; attempt <= rp.maxRetries; attempt++ {
+		if attempt > 0 {
+			delay := time.Duration(math.Pow(2, float64(attempt-1))) * rp.baseDelay
+			time.Sleep(delay)
+		}
+
+		err := fn()
+		if err == nil {
+			return nil
+		}
+
+		if !rp.shouldRetry(err, attempt) {
+			return err
+		}
+
+		lastErr = err
+	}
+
+	return fmt.Errorf("failed after %d retries: %v", rp.maxRetries, lastErr)
 }
 
 func (rp *RetryPolicy) shouldRetry(err error, attempt int) bool {
-	// TODO: Determine if error is retryable
+	// Don't retry if we've exhausted attempts
+	if attempt >= rp.maxRetries {
+		return false
+	}
+
+	// Add logic to determine if error is retryable
+	// For this example, we'll retry most errors
+	return true
 }
 
-// TODO: HTTP request/response middleware
+// HTTP request/response middleware
 type Middleware func(http.RoundTripper) http.RoundTripper
 
-// TODO: Create middleware chain
+// Create middleware chain
 func ChainMiddleware(transport http.RoundTripper, middlewares ...Middleware) http.RoundTripper {
-	// TODO: Chain middlewares together
+	for i := len(middlewares) - 1; i >= 0; i-- {
+		transport = middlewares[i](transport)
+	}
+	return transport
 }
 
-// TODO: Metrics middleware
+// Metrics middleware
 func MetricsMiddleware() Middleware {
 	return func(next http.RoundTripper) http.RoundTripper {
-		// TODO: Return middleware that tracks request metrics
+		return &metricsTransport{Transport: next}
 	}
 }
 
-// TODO: Timeout middleware
+type metricsTransport struct {
+	Transport http.RoundTripper
+}
+
+func (mt *metricsTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	start := time.Now()
+	resp, err := mt.Transport.RoundTrip(req)
+	elapsed := time.Since(start)
+
+	fmt.Printf("📊 Metrics - Method: %s, URL: %s, Duration: %v\n",
+		req.Method, req.URL.String(), elapsed)
+
+	return resp, err
+}
+
+// Timeout middleware
 func TimeoutMiddleware(timeout time.Duration) Middleware {
 	return func(next http.RoundTripper) http.RoundTripper {
-		// TODO: Return middleware that adds request timeout
+		return &timeoutTransport{Transport: next, timeout: timeout}
 	}
+}
+
+type timeoutTransport struct {
+	Transport http.RoundTripper
+	timeout   time.Duration
+}
+
+func (tt *timeoutTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	ctx, cancel := context.WithTimeout(req.Context(), tt.timeout)
+	defer cancel()
+
+	req = req.WithContext(ctx)
+	return tt.Transport.RoundTrip(req)
 }
 
 func main() {
 	fmt.Println("=== Advanced HTTP Client ===")
-	
+
 	fmt.Println("\n=== Basic HTTP Client with Configuration ===")
-	
-	// TODO: Create advanced HTTP client with builder
-	client := /* create client with timeout and retries */
-	
-	// TODO: Test simple GET request
+
+	// Create advanced HTTP client with builder
+	client := NewClientBuilder().
+		WithTimeout(10 * time.Second).
+		WithRetries(2).
+		WithUserAgent("GoForGo-Advanced/1.0").
+		Build()
+
+	// Test simple GET request
 	testURL := "https://httpbin.org/get"
 	fmt.Printf("Making GET request to: %s\n", testURL)
-	
-	resp, err := /* make GET request */
+
+	resp, err := client.Get(testURL)
 	if err != nil {
 		fmt.Printf("❌ Request failed: %v\n", err)
 	} else {
 		fmt.Printf("✅ Request successful: %s\n", resp.Status)
 		resp.Body.Close()
 	}
-	
+
 	fmt.Println("\n=== Custom Transport - Logging ===")
-	
-	// TODO: Create HTTP client with logging transport
-	baseTransport := /* create base transport */
-	loggingTransport := /* create logging transport */
-	
+
+	// Create HTTP client with logging transport
+	baseTransport := http.DefaultTransport
+	loggingTransport := &LoggingTransport{Transport: baseTransport}
+
 	loggingClient := &http.Client{
 		Transport: loggingTransport,
 		Timeout:   10 * time.Second,
 	}
-	
-	// TODO: Make request with logging
+
+	// Make request with logging
 	fmt.Println("Making request with logging transport:")
-	resp, err = /* make request with logging client */
+	resp, err = loggingClient.Get(testURL)
 	if err != nil {
 		fmt.Printf("Request failed: %v\n", err)
 	} else {
 		fmt.Printf("Request completed: %s\n", resp.Status)
 		resp.Body.Close()
 	}
-	
+
 	fmt.Println("\n=== Authentication Transport ===")
-	
-	// TODO: Create client with authentication
-	authTransport := /* create auth transport */
+
+	// Create client with authentication
+	authTransport := &AuthTransport{
+		Transport: http.DefaultTransport,
+		Token:     "test-token-12345",
+	}
 	authClient := &http.Client{
 		Transport: authTransport,
 		Timeout:   10 * time.Second,
 	}
-	
-	// TODO: Test authenticated request
+
+	// Test authenticated request
 	authURL := "https://httpbin.org/bearer"
 	fmt.Printf("Making authenticated request to: %s\n", authURL)
-	
-	resp, err = /* make authenticated request */
+
+	resp, err = authClient.Get(authURL)
 	if err != nil {
 		fmt.Printf("❌ Authenticated request failed: %v\n", err)
 	} else {
 		fmt.Printf("✅ Authenticated request successful: %s\n", resp.Status)
 		resp.Body.Close()
 	}
-	
+
 	fmt.Println("\n=== Rate Limiting ===")
-	
-	// TODO: Create rate limited client
-	rateLimitTransport := /* create rate limit transport */
+
+	// Create rate limited client
+	rateLimitTransport := NewRateLimitTransport(http.DefaultTransport, 1)
 	rateLimitClient := &http.Client{
 		Transport: rateLimitTransport,
 		Timeout:   10 * time.Second,
 	}
-	
-	// TODO: Make multiple requests to test rate limiting
+
+	// Make multiple requests to test rate limiting
 	fmt.Println("Testing rate limiting (3 requests):")
 	for i := 0; i < 3; i++ {
 		start := time.Now()
-		resp, err = /* make rate limited request */
+		resp, err = rateLimitClient.Get(testURL)
 		elapsed := time.Since(start)
-		
+
 		if err != nil {
 			fmt.Printf("  Request %d failed: %v\n", i+1, err)
 		} else {
@@ -242,100 +446,97 @@ func main() {
 			resp.Body.Close()
 		}
 	}
-	
+
 	fmt.Println("\n=== Circuit Breaker Pattern ===")
-	
-	// TODO: Test circuit breaker
-	circuitBreaker := /* create circuit breaker */
-	
-	// TODO: Simulate failing service
+
+	// Test circuit breaker
+	circuitBreaker := NewCircuitBreaker(3, 2*time.Second)
+
+	// Simulate failing service
 	failingService := func() error {
-		// TODO: Simulate service that fails
+		return errors.New("service unavailable")
 	}
-	
+
 	fmt.Println("Testing circuit breaker with failing service:")
 	for i := 0; i < 8; i++ {
-		err := /* call service through circuit breaker */
+		err := circuitBreaker.Call(failingService)
 		if err != nil {
 			fmt.Printf("  Call %d: %v\n", i+1, err)
 		} else {
 			fmt.Printf("  Call %d: Success\n", i+1)
 		}
 	}
-	
+
 	fmt.Println("\n=== Retry Policy ===")
-	
-	// TODO: Test retry policy
-	retryPolicy := /* create retry policy */
-	
-	// TODO: Service that fails first few times
+
+	// Test retry policy
+	retryPolicy := NewRetryPolicy(3, 100*time.Millisecond)
+
+	// Service that fails first few times
 	attemptCount := 0
 	unreliableService := func() error {
 		attemptCount++
 		if attemptCount < 3 {
-			// TODO: Return temporary error
+			return errors.New("temporary failure")
 		}
 		return nil
 	}
-	
+
 	fmt.Println("Testing retry policy with unreliable service:")
-	err = /* execute with retry policy */
+	err = retryPolicy.Execute(unreliableService)
 	if err != nil {
 		fmt.Printf("❌ Service failed after retries: %v\n", err)
 	} else {
 		fmt.Printf("✅ Service succeeded after %d attempts\n", attemptCount)
 	}
-	
+
 	fmt.Println("\n=== Middleware Chain ===")
-	
-	// TODO: Create middleware chain
-	baseTransport = /* create base transport */
-	middlewareChain := /* create middleware chain */
-	
+
+	// Create middleware chain
+	baseTransport = http.DefaultTransport
+	middlewareChain := ChainMiddleware(baseTransport,
+		MetricsMiddleware(),
+		TimeoutMiddleware(5*time.Second),
+	)
+
 	middlewareClient := &http.Client{
 		Transport: middlewareChain,
 		Timeout:   15 * time.Second,
 	}
-	
-	// TODO: Test request with middleware chain
+
+	// Test request with middleware chain
 	fmt.Println("Making request with middleware chain:")
-	resp, err = /* make request with middleware client */
+	resp, err = middlewareClient.Get(testURL)
 	if err != nil {
 		fmt.Printf("❌ Middleware request failed: %v\n", err)
 	} else {
 		fmt.Printf("✅ Middleware request successful: %s\n", resp.Status)
 		resp.Body.Close()
 	}
-	
+
 	fmt.Println("\n=== Context and Cancellation ===")
-	
-	// TODO: Test request cancellation
-	ctx, cancel := /* create context with timeout */
+
+	// Test request cancellation
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
-	
-	// TODO: Create request with context
-	req, err := /* create request with context */
+
+	// Create request with context
+	req, err := http.NewRequestWithContext(ctx, "GET", "https://httpbin.org/delay/1", nil)
 	if err != nil {
 		fmt.Printf("Error creating request: %v\n", err)
 		return
 	}
-	
-	// TODO: Cancel request after short delay
-	go func() {
-		time.Sleep(100 * time.Millisecond)
-		/* cancel context */
-	}()
-	
+
 	fmt.Println("Testing request cancellation:")
-	client = &http.Client{Timeout: 10 * time.Second}
-	resp, err = /* execute request */
+	stdClient := &http.Client{Timeout: 10 * time.Second}
+	resp, err = stdClient.Do(req)
 	if err != nil {
 		fmt.Printf("✅ Request correctly cancelled: %v\n", err)
 	} else {
 		fmt.Printf("❌ Request should have been cancelled\n")
 		resp.Body.Close()
 	}
-	
+
 	fmt.Println("\n=== Best Practices Summary ===")
 	fmt.Println("✅ Configure appropriate timeouts")
 	fmt.Println("✅ Implement retry logic with exponential backoff")

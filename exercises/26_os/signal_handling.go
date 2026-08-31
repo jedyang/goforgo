@@ -1,4 +1,7 @@
-// signal_handling.go
+//go:build ignore
+// +build ignore
+
+// signal_handling.go - SOLUTION
 // Learn signal handling for graceful shutdowns and process control
 
 package main
@@ -7,8 +10,10 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/signal"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -18,15 +23,15 @@ func main() {
 	
 	fmt.Println("\n=== Basic Signal Handling ===")
 	
-	// TODO: Create channel to receive OS signals
-	sigChan := /* create signal channel */
+	// Create channel to receive OS signals
+	sigChan := make(chan os.Signal, 1)
 	
-	// TODO: Register for specific signals
-	/* notify signal channel for SIGINT and SIGTERM */
+	// Register for specific signals
+	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 	
 	fmt.Println("Basic signal handler started. Press Ctrl+C to test...")
 	
-	// TODO: Start a background goroutine
+	// Start a background goroutine
 	go func() {
 		for i := 0; i < 10; i++ {
 			fmt.Printf("Working... %d/10\n", i+1)
@@ -34,70 +39,85 @@ func main() {
 		}
 	}()
 	
-	// TODO: Wait for signal
-	sig := /* receive from signal channel */
-	fmt.Printf("\nReceived signal: %v\n", sig)
-	fmt.Println("Performing graceful shutdown...")
+	// Wait for signal (with timeout for demo)
+	select {
+	case sig := <-sigChan:
+		fmt.Printf("\nReceived signal: %v\n", sig)
+		fmt.Println("Performing graceful shutdown...")
+	case <-time.After(3 * time.Second):
+		fmt.Println("\nNo signal received, continuing with demo...")
+	}
 	
 	fmt.Println("\n=== Graceful Shutdown Pattern ===")
 	
-	// TODO: Implement graceful shutdown with context
-	ctx, cancel := /* create context with cancel */
+	// Implement graceful shutdown with context
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	
-	// TODO: Start multiple workers
+	// Start multiple workers
 	var wg sync.WaitGroup
 	
-	// TODO: Worker 1 - Database operations
+	// Worker 1 - Database operations
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		/* simulate database worker with context */
+		databaseWorker(ctx, "DatabaseWorker")
 	}()
 	
-	// TODO: Worker 2 - HTTP server simulation
+	// Worker 2 - HTTP server simulation
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		/* simulate HTTP server with context */
+		httpServerWorker(ctx, "HTTPServer")
 	}()
 	
-	// TODO: Worker 3 - Background task processor
+	// Worker 3 - Background task processor
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		/* simulate background processor with context */
+		backgroundProcessor(ctx, "BackgroundProcessor")
 	}()
 	
 	fmt.Println("All workers started. Press Ctrl+C for graceful shutdown...")
 	
-	// TODO: Wait for shutdown signal
-	/* wait for SIGINT or SIGTERM */
+	// Wait for shutdown signal (with timeout for demo)
+	shutdownSig := make(chan os.Signal, 1)
+	signal.Notify(shutdownSig, syscall.SIGINT, syscall.SIGTERM)
 	
-	fmt.Println("\nShutdown signal received. Gracefully stopping workers...")
+	select {
+	case <-shutdownSig:
+		fmt.Println("\nShutdown signal received. Gracefully stopping workers...")
+	case <-time.After(2 * time.Second):
+		fmt.Println("\nDemo timeout reached, simulating shutdown...")
+	}
 	
-	// TODO: Cancel context to signal workers to stop
-	/* cancel context */
+	// Cancel context to signal workers to stop
+	cancel()
 	
-	// TODO: Wait for all workers to finish with timeout
+	// Wait for all workers to finish with timeout
 	done := make(chan struct{})
 	go func() {
-		/* wait for all workers */
+		wg.Wait()
 		close(done)
 	}()
 	
 	select {
 	case <-done:
 		fmt.Println("All workers stopped gracefully")
-	case <-time.After(10 * time.Second):
+	case <-time.After(5 * time.Second):
 		fmt.Println("Timeout waiting for workers to stop")
 	}
 	
 	fmt.Println("\n=== Signal Types and Handling ===")
 	
-	// TODO: Handle different signal types
+	// Handle different signal types
 	signalTypes := map[os.Signal]string{
-		/* map different signals to descriptions */
+		syscall.SIGINT:  "Interrupt from keyboard (Ctrl+C)",
+		syscall.SIGTERM: "Termination request",
+		syscall.SIGHUP:  "Hangup (traditionally reload config)",
+		syscall.SIGUSR1: "User-defined signal 1",
+		syscall.SIGUSR2: "User-defined signal 2",
+		syscall.SIGQUIT: "Quit from keyboard (Ctrl+\\)",
 	}
 	
 	fmt.Println("Handling different signal types:")
@@ -105,86 +125,108 @@ func main() {
 		fmt.Printf("  %v: %s\n", sig, description)
 	}
 	
-	// TODO: Create comprehensive signal handler
-	allSignals := /* create signal channel for all signals */
-	/* notify for all relevant signals */
+	// Create comprehensive signal handler
+	allSignals := make(chan os.Signal, 1)
+	signal.Notify(allSignals, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, 
+		syscall.SIGUSR1, syscall.SIGUSR2)
 	
 	fmt.Println("\nComprehensive signal handler active...")
 	
-	// TODO: Handle signals in a loop
+	// Handle signals in a loop
 	go func() {
 		for {
 			select {
 			case sig := <-allSignals:
-				/* handle different signal types */
+				switch sig {
+				case syscall.SIGINT, syscall.SIGTERM:
+					fmt.Printf("Received shutdown signal: %v\n", sig)
+				case syscall.SIGHUP:
+					fmt.Println("Received SIGHUP - reloading configuration")
+				case syscall.SIGUSR1:
+					fmt.Println("Received SIGUSR1 - custom action 1")
+				case syscall.SIGUSR2:
+					fmt.Println("Received SIGUSR2 - custom action 2")
+				default:
+					fmt.Printf("Received unknown signal: %v\n", sig)
+				}
 			}
 		}
 	}()
 	
 	fmt.Println("\n=== Process Management ===")
 	
-	// TODO: Demonstrate sending signals to other processes
+	// Demonstrate sending signals to other processes
 	fmt.Println("Process management examples:")
 	
-	// TODO: Get current process info
-	pid := /* get current process ID */
-	ppid := /* get parent process ID */
+	// Get current process info
+	pid := os.Getpid()
+	ppid := os.Getppid()
 	
 	fmt.Printf("Current Process ID: %d\n", pid)
 	fmt.Printf("Parent Process ID: %d\n", ppid)
 	
-	// TODO: Start a child process for signal testing
-	childProcess := /* start a child process */
-	if childProcess != nil {
+	// Start a child process for signal testing
+	cmd := exec.Command("sleep", "10")
+	if err := cmd.Start(); err == nil {
+		childProcess := cmd.Process
 		defer func() {
-			/* cleanup child process */
+			if childProcess != nil {
+				childProcess.Kill()
+				childProcess.Wait()
+			}
 		}()
 		
 		fmt.Printf("Started child process with PID: %d\n", childProcess.Pid)
 		
-		// TODO: Send signals to child process
-		time.Sleep(2 * time.Second)
+		// Send signals to child process
+		time.Sleep(1 * time.Second)
 		fmt.Println("Sending SIGUSR1 to child process...")
-		/* send SIGUSR1 to child */
+		childProcess.Signal(syscall.SIGUSR1)
 		
-		time.Sleep(2 * time.Second)
+		time.Sleep(1 * time.Second)
 		fmt.Println("Sending SIGTERM to child process...")
-		/* send SIGTERM to child */
+		childProcess.Signal(syscall.SIGTERM)
 		
-		// TODO: Wait for child process to exit
-		/* wait for child process */
+		// Wait for child process to exit
+		cmd.Wait()
+		fmt.Println("Child process terminated")
 	}
 	
 	fmt.Println("\n=== Signal Safety and Best Practices ===")
 	
-	// TODO: Demonstrate signal-safe operations
+	// Demonstrate signal-safe operations
 	fmt.Println("Signal safety examples:")
 	
-	// TODO: Use atomic operations for signal handlers
+	// Use atomic operations for signal handlers
 	var counter int64
 	
-	// TODO: Signal handler that modifies shared state safely
+	// Signal handler that modifies shared state safely
 	sigHandler := make(chan os.Signal, 1)
 	signal.Notify(sigHandler, syscall.SIGUSR1)
 	
 	go func() {
 		for {
-			<-sigHandler
-			// TODO: Atomically increment counter
-			/* atomic increment */
-			fmt.Printf("Signal received, counter: %d\n", /* atomic load */)
+			select {
+			case <-sigHandler:
+				// Atomically increment counter
+				newValue := atomic.AddInt64(&counter, 1)
+				fmt.Printf("Signal received, counter: %d\n", newValue)
+			}
 		}
 	}()
 	
-	// TODO: Send some test signals
+	// Send some test signals
+	currentProcess, _ := os.FindProcess(os.Getpid())
 	for i := 0; i < 3; i++ {
-		time.Sleep(500 * time.Millisecond)
-		/* send SIGUSR1 to self */
+		time.Sleep(200 * time.Millisecond)
+		currentProcess.Signal(syscall.SIGUSR1)
 	}
+	
+	time.Sleep(500 * time.Millisecond) // Allow signal processing
 	
 	fmt.Println("\n=== Advanced Signal Patterns ===")
 	
-	// TODO: Implement signal-based configuration reload
+	// Implement signal-based configuration reload
 	type Config struct {
 		LogLevel string
 		MaxConns int
@@ -195,32 +237,40 @@ func main() {
 		configMutex   sync.RWMutex
 	)
 	
-	// TODO: Configuration reload handler
+	// Configuration reload handler
 	reloadSignal := make(chan os.Signal, 1)
-	/* notify for SIGHUP (traditional reload signal) */
+	signal.Notify(reloadSignal, syscall.SIGHUP)
 	
 	go func() {
 		for {
-			<-reloadSignal
-			fmt.Println("Reloading configuration...")
-			
-			// TODO: Reload configuration (simulated)
-			/* safely update configuration */
-			
-			fmt.Println("Configuration reloaded successfully")
+			select {
+			case <-reloadSignal:
+				fmt.Println("Reloading configuration...")
+				
+				// Reload configuration (simulated)
+				configMutex.Lock()
+				currentConfig.LogLevel = "debug"
+				currentConfig.MaxConns = 200
+				configMutex.Unlock()
+				
+				fmt.Println("Configuration reloaded successfully")
+			}
 		}
 	}()
 	
-	// TODO: Implement signal-based log rotation
+	// Implement signal-based log rotation
 	rotateSignal := make(chan os.Signal, 1)
-	/* notify for SIGUSR2 (custom log rotation signal) */
+	signal.Notify(rotateSignal, syscall.SIGUSR2)
 	
 	go func() {
 		for {
-			<-rotateSignal
-			fmt.Println("Rotating log files...")
-			/* simulate log rotation */
-			fmt.Println("Log files rotated successfully")
+			select {
+			case <-rotateSignal:
+				fmt.Println("Rotating log files...")
+				// Simulate log rotation
+				time.Sleep(100 * time.Millisecond)
+				fmt.Println("Log files rotated successfully")
+			}
 		}
 	}()
 	
@@ -228,49 +278,107 @@ func main() {
 	fmt.Println("  - Send SIGHUP to reload configuration")
 	fmt.Println("  - Send SIGUSR2 to rotate log files")
 	
-	// TODO: Simulate some signals
-	time.Sleep(1 * time.Second)
-	/* send SIGHUP to self */
+	// Simulate some signals
+	time.Sleep(500 * time.Millisecond)
+	currentProcess.Signal(syscall.SIGHUP)
 	
-	time.Sleep(1 * time.Second)
-	/* send SIGUSR2 to self */
+	time.Sleep(500 * time.Millisecond)
+	currentProcess.Signal(syscall.SIGUSR2)
+	
+	time.Sleep(500 * time.Millisecond)
 	
 	fmt.Println("\n=== Signal Handling in Services ===")
 	
-	// TODO: Service-like signal handling
+	// Service-like signal handling
 	type Service struct {
 		name     string
 		running  bool
 		shutdown chan struct{}
 		done     chan struct{}
+		mu       sync.Mutex
 	}
 	
-	// TODO: Implement service methods
-	// func NewService(name string) *Service
-	// func (s *Service) Start() error
-	// func (s *Service) Stop() error
-	// func (s *Service) IsRunning() bool
+	// Implement service methods
+	func NewService(name string) *Service {
+		return &Service{
+			name:     name,
+			shutdown: make(chan struct{}),
+			done:     make(chan struct{}),
+		}
+	}
 	
-	// TODO: Create and start services
+	func (s *Service) Start() error {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		
+		if s.running {
+			return fmt.Errorf("service %s is already running", s.name)
+		}
+		
+		s.running = true
+		go s.run()
+		fmt.Printf("Service %s started\n", s.name)
+		return nil
+	}
+	
+	func (s *Service) Stop() error {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		
+		if !s.running {
+			return fmt.Errorf("service %s is not running", s.name)
+		}
+		
+		close(s.shutdown)
+		<-s.done
+		s.running = false
+		fmt.Printf("Service %s stopped\n", s.name)
+		return nil
+	}
+	
+	func (s *Service) run() {
+		defer close(s.done)
+		
+		ticker := time.NewTicker(1 * time.Second)
+		defer ticker.Stop()
+		
+		for {
+			select {
+			case <-s.shutdown:
+				return
+			case <-ticker.C:
+				// Service work simulation
+			}
+		}
+	}
+	
+	// Create and start services
 	services := []*Service{
-		/* create multiple services */
+		NewService("WebServer"),
+		NewService("DatabasePool"),
+		NewService("MessageQueue"),
 	}
 	
 	fmt.Printf("Starting %d services...\n", len(services))
 	for _, service := range services {
-		/* start each service */
+		service.Start()
 	}
 	
-	// TODO: Set up service shutdown handler
+	// Set up service shutdown handler
 	serviceShutdown := make(chan os.Signal, 1)
-	/* notify for shutdown signals */
+	signal.Notify(serviceShutdown, syscall.SIGINT, syscall.SIGTERM)
 	
-	// TODO: Wait for shutdown signal
-	<-serviceShutdown
+	// Wait for shutdown signal (with timeout for demo)
+	select {
+	case <-serviceShutdown:
+		fmt.Println("Received shutdown signal")
+	case <-time.After(2 * time.Second):
+		fmt.Println("Demo timeout, simulating shutdown")
+	}
 	
 	fmt.Println("Shutting down all services...")
 	for _, service := range services {
-		/* stop each service */
+		service.Stop()
 	}
 	
 	fmt.Println("\n=== Best Practices Summary ===")
@@ -285,4 +393,60 @@ func main() {
 	fmt.Println("✅ Test signal handling thoroughly")
 	fmt.Println("✅ Document custom signal meanings")
 	fmt.Println("✅ Use WaitGroup for coordinating goroutine shutdown")
+}
+
+// Worker functions
+
+func databaseWorker(ctx context.Context, name string) {
+	fmt.Printf("%s started\n", name)
+	defer fmt.Printf("%s stopped\n", name)
+	
+	ticker := time.NewTicker(500 * time.Millisecond)
+	defer ticker.Stop()
+	
+	for {
+		select {
+		case <-ctx.Done():
+			fmt.Printf("%s received shutdown signal\n", name)
+			// Simulate cleanup
+			time.Sleep(200 * time.Millisecond)
+			return
+		case <-ticker.C:
+			// Simulate database operations
+		}
+	}
+}
+
+func httpServerWorker(ctx context.Context, name string) {
+	fmt.Printf("%s started\n", name)
+	defer fmt.Printf("%s stopped\n", name)
+	
+	for {
+		select {
+		case <-ctx.Done():
+			fmt.Printf("%s received shutdown signal\n", name)
+			// Simulate server shutdown
+			time.Sleep(300 * time.Millisecond)
+			return
+		case <-time.After(600 * time.Millisecond):
+			// Simulate HTTP request processing
+		}
+	}
+}
+
+func backgroundProcessor(ctx context.Context, name string) {
+	fmt.Printf("%s started\n", name)
+	defer fmt.Printf("%s stopped\n", name)
+	
+	for {
+		select {
+		case <-ctx.Done():
+			fmt.Printf("%s received shutdown signal\n", name)
+			// Simulate task completion
+			time.Sleep(100 * time.Millisecond)
+			return
+		case <-time.After(800 * time.Millisecond):
+			// Simulate background task processing
+		}
+	}
 }

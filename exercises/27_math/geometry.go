@@ -23,68 +23,68 @@ func main() {
 	
 	fmt.Println("\n=== 2D Geometry ===")
 	
-	// TODO: Define some points
+	// Define some points
 	p1 := Point{0, 0}
 	p2 := Point{3, 4}
 	p3 := Point{1, 1}
 	
-	// TODO: Calculate distance between points
-	distance := /* calculate distance between p1 and p2 */
+	// Calculate distance between points
+	distance := distance2D(p1, p2)
 	fmt.Printf("Distance between %v and %v: %.2f\n", p1, p2, distance)
 	
-	// TODO: Calculate midpoint
-	midpoint := /* calculate midpoint between p1 and p2 */
+	// Calculate midpoint
+	midpoint := midpoint2D(p1, p2)
 	fmt.Printf("Midpoint between %v and %v: %v\n", p1, p2, midpoint)
 	
-	// TODO: Calculate angle between three points
-	angle := /* calculate angle at p3 formed by p1-p3-p2 */
+	// Calculate angle between three points
+	angle := angleBetweenPoints(p3, p1, p2)
 	fmt.Printf("Angle at %v formed by %v-%v-%v: %.2f degrees\n", p3, p1, p3, p2, angle)
 	
 	fmt.Println("\n=== Circle Calculations ===")
 	
-	// TODO: Calculate circle properties
+	// Calculate circle properties
 	radius := 5.0
-	area := /* calculate circle area */
-	circumference := /* calculate circle circumference */
+	area := circleArea(radius)
+	circumference := circleCircumference(radius)
 	
 	fmt.Printf("Circle with radius %.2f:\n", radius)
 	fmt.Printf("  Area: %.2f\n", area)
 	fmt.Printf("  Circumference: %.2f\n", circumference)
 	
-	// TODO: Check if point is inside circle
+	// Check if point is inside circle
 	center := Point{0, 0}
 	testPoint := Point{3, 3}
-	isInside := /* check if testPoint is inside circle with center and radius */
+	isInside := pointInCircle(testPoint, center, radius)
 	fmt.Printf("Point %v is inside circle: %t\n", testPoint, isInside)
 	
 	fmt.Println("\n=== Triangle Calculations ===")
 	
-	// TODO: Define triangle vertices
+	// Define triangle vertices
 	a := Point{0, 0}
 	b := Point{4, 0}
 	c := Point{2, 3}
 	
-	// TODO: Calculate triangle area
-	triangleArea := /* calculate triangle area using vertices */
+	// Calculate triangle area
+	triangleArea := triangleArea(a, b, c)
 	fmt.Printf("Triangle area with vertices %v, %v, %v: %.2f\n", a, b, c, triangleArea)
 	
-	// TODO: Calculate triangle perimeter
-	perimeter := /* calculate triangle perimeter */
+	// Calculate triangle perimeter
+	perimeter := trianglePerimeter(a, b, c)
 	fmt.Printf("Triangle perimeter: %.2f\n", perimeter)
 	
-	// TODO: Check triangle type
-	triangleType := /* determine triangle type (equilateral, isosceles, scalene) */
+	// Check triangle type
+	triangleType := triangleType(a, b, c)
 	fmt.Printf("Triangle type: %s\n", triangleType)
 	
 	fmt.Println("\n=== Rectangle Calculations ===")
 	
-	// TODO: Define rectangle
+	// Define rectangle
 	width := 4.0
 	height := 6.0
 	
-	rectArea := /* calculate rectangle area */
-	rectPerimeter := /* calculate rectangle perimeter */
-	diagonal := /* calculate rectangle diagonal */
+	rectArea := width * height
+	rectPerimeter := 2 * (width + height)
+	diagonal := math.Sqrt(width*width + height*height)
 	
 	fmt.Printf("Rectangle (%.2f x %.2f):\n", width, height)
 	fmt.Printf("  Area: %.2f\n", rectArea)
@@ -93,18 +93,18 @@ func main() {
 	
 	fmt.Println("\n=== 3D Geometry ===")
 	
-	// TODO: 3D points
+	// 3D points
 	p3d1 := Point3D{0, 0, 0}
 	p3d2 := Point3D{3, 4, 5}
 	
-	// TODO: Calculate 3D distance
-	distance3d := /* calculate 3D distance */
+	// Calculate 3D distance
+	distance3d := distance3D(p3d1, p3d2)
 	fmt.Printf("3D distance between %v and %v: %.2f\n", p3d1, p3d2, distance3d)
 	
-	// TODO: Calculate sphere properties
+	// Calculate sphere properties
 	sphereRadius := 3.0
-	sphereVolume := /* calculate sphere volume */
-	sphereSurfaceArea := /* calculate sphere surface area */
+	sphereVolume := sphereVolume(sphereRadius)
+	sphereSurfaceArea := sphereSurfaceArea(sphereRadius)
 	
 	fmt.Printf("Sphere with radius %.2f:\n", sphereRadius)
 	fmt.Printf("  Volume: %.2f\n", sphereVolume)
@@ -112,39 +112,39 @@ func main() {
 	
 	fmt.Println("\n=== Coordinate Transformations ===")
 	
-	// TODO: Rotate point around origin
+	// Rotate point around origin
 	point := Point{1, 0}
 	angle90 := math.Pi / 2 // 90 degrees in radians
-	rotated := /* rotate point by angle90 */
+	rotated := rotatePoint(point, angle90)
 	fmt.Printf("Point %v rotated by 90°: %v\n", point, rotated)
 	
-	// TODO: Scale point
+	// Scale point
 	scaleFactor := 2.0
-	scaled := /* scale point by scaleFactor */
+	scaled := scalePoint(point, scaleFactor)
 	fmt.Printf("Point %v scaled by %.2f: %v\n", point, scaleFactor, scaled)
 	
-	// TODO: Translate point
+	// Translate point
 	translation := Point{5, 3}
-	translated := /* translate point by translation */
+	translated := translatePoint(point, translation)
 	fmt.Printf("Point %v translated by %v: %v\n", point, translation, translated)
 }
 
-// TODO: Implement distance calculation
+// Implement distance calculation
 func distance2D(p1, p2 Point) float64 {
-	dx := /* calculate x difference */
-	dy := /* calculate y difference */
-	return /* return distance using Pythagorean theorem */
+	dx := p2.X - p1.X
+	dy := p2.Y - p1.Y
+	return math.Sqrt(dx*dx + dy*dy)
 }
 
-// TODO: Implement midpoint calculation
+// Implement midpoint calculation
 func midpoint2D(p1, p2 Point) Point {
 	return Point{
-		X: /* calculate midpoint X */,
-		Y: /* calculate midpoint Y */,
+		X: (p1.X + p2.X) / 2,
+		Y: (p1.Y + p2.Y) / 2,
 	}
 }
 
-// TODO: Implement angle calculation
+// Implement angle calculation
 func angleBetweenPoints(center, p1, p2 Point) float64 {
 	// Calculate vectors from center to p1 and p2
 	v1x := p1.X - center.X
@@ -153,102 +153,102 @@ func angleBetweenPoints(center, p1, p2 Point) float64 {
 	v2y := p2.Y - center.Y
 	
 	// Calculate dot product and magnitudes
-	dotProduct := /* calculate dot product */
-	mag1 := /* calculate magnitude of v1 */
-	mag2 := /* calculate magnitude of v2 */
+	dotProduct := v1x*v2x + v1y*v2y
+	mag1 := math.Sqrt(v1x*v1x + v1y*v1y)
+	mag2 := math.Sqrt(v2x*v2x + v2y*v2y)
 	
 	// Calculate angle in radians, then convert to degrees
-	angleRad := /* calculate angle using arc cosine */
-	return /* convert to degrees */
+	angleRad := math.Acos(dotProduct / (mag1 * mag2))
+	return angleRad * 180 / math.Pi
 }
 
-// TODO: Implement circle area
+// Implement circle area
 func circleArea(radius float64) float64 {
-	return /* calculate area */
+	return math.Pi * radius * radius
 }
 
-// TODO: Implement circle circumference
+// Implement circle circumference
 func circleCircumference(radius float64) float64 {
-	return /* calculate circumference */
+	return 2 * math.Pi * radius
 }
 
-// TODO: Implement point in circle check
+// Implement point in circle check
 func pointInCircle(point, center Point, radius float64) bool {
-	distance := /* calculate distance between point and center */
-	return /* check if distance <= radius */
+	distance := distance2D(point, center)
+	return distance <= radius
 }
 
-// TODO: Implement triangle area calculation
+// Implement triangle area calculation
 func triangleArea(a, b, c Point) float64 {
 	// Using the shoelace formula
-	return /* calculate area using shoelace formula */
+	return math.Abs((a.X*(b.Y-c.Y) + b.X*(c.Y-a.Y) + c.X*(a.Y-b.Y)) / 2)
 }
 
-// TODO: Implement triangle perimeter
+// Implement triangle perimeter
 func trianglePerimeter(a, b, c Point) float64 {
-	side1 := /* distance from a to b */
-	side2 := /* distance from b to c */
-	side3 := /* distance from c to a */
-	return /* sum of sides */
+	side1 := distance2D(a, b)
+	side2 := distance2D(b, c)
+	side3 := distance2D(c, a)
+	return side1 + side2 + side3
 }
 
-// TODO: Implement triangle type determination
+// Implement triangle type determination
 func triangleType(a, b, c Point) string {
 	side1 := distance2D(a, b)
 	side2 := distance2D(b, c)
 	side3 := distance2D(c, a)
 	
-	// TODO: Check triangle type
-	if /* check if equilateral */ {
+	epsilon := 1e-9
+	if math.Abs(side1-side2) < epsilon && math.Abs(side2-side3) < epsilon {
 		return "equilateral"
-	} else if /* check if isosceles */ {
+	} else if math.Abs(side1-side2) < epsilon || math.Abs(side2-side3) < epsilon || math.Abs(side1-side3) < epsilon {
 		return "isosceles"
 	} else {
 		return "scalene"
 	}
 }
 
-// TODO: Implement 3D distance
+// Implement 3D distance
 func distance3D(p1, p2 Point3D) float64 {
 	dx := p1.X - p2.X
 	dy := p1.Y - p2.Y
 	dz := p1.Z - p2.Z
-	return /* calculate 3D distance */
+	return math.Sqrt(dx*dx + dy*dy + dz*dz)
 }
 
-// TODO: Implement sphere volume
+// Implement sphere volume
 func sphereVolume(radius float64) float64 {
-	return /* calculate volume: (4/3) * π * r³ */
+	return (4.0 / 3.0) * math.Pi * radius * radius * radius
 }
 
-// TODO: Implement sphere surface area
+// Implement sphere surface area
 func sphereSurfaceArea(radius float64) float64 {
-	return /* calculate surface area: 4 * π * r² */
+	return 4 * math.Pi * radius * radius
 }
 
-// TODO: Implement point rotation
+// Implement point rotation
 func rotatePoint(p Point, angle float64) Point {
 	cos := math.Cos(angle)
 	sin := math.Sin(angle)
 	
 	return Point{
-		X: /* calculate rotated X */,
-		Y: /* calculate rotated Y */,
+		X: p.X*cos - p.Y*sin,
+		Y: p.X*sin + p.Y*cos,
 	}
 }
 
-// TODO: Implement point scaling
+// Implement point scaling
 func scalePoint(p Point, factor float64) Point {
 	return Point{
-		X: /* scale X */,
-		Y: /* scale Y */,
+		X: p.X * factor,
+		Y: p.Y * factor,
 	}
 }
 
-// TODO: Implement point translation
+// Implement point translation
 func translatePoint(p, translation Point) Point {
 	return Point{
-		X: /* translate X */,
-		Y: /* translate Y */,
+		X: p.X + translation.X,
+		Y: p.Y + translation.Y,
 	}
 }

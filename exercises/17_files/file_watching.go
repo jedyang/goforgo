@@ -1,4 +1,7 @@
-// file_watching.go
+//go:build ignore
+// +build ignore
+
+// file_watching.go - SOLUTION
 // Learn file system monitoring and watching
 
 package main
@@ -12,204 +15,205 @@ import (
 
 func main() {
 	fmt.Println("=== File System Monitoring ===")
-	
-	// TODO: Create test directory and files
+
+	// Create test directory and files
 	testDir := "test_watch"
 	testFile := filepath.Join(testDir, "watched_file.txt")
-	
-	// TODO: Create directory if it doesn't exist
-	err := /* create directory with permissions */
+
+	// Create directory if it doesn't exist
+	err := os.MkdirAll(testDir, 0755)
 	if err != nil {
 		fmt.Printf("Error creating directory: %v\n", err)
 		return
 	}
-	
+
 	fmt.Printf("Created watch directory: %s\n", testDir)
-	
-	// TODO: Create initial file
+
+	// Create initial file
 	initialContent := "Initial content\nCreated at: " + time.Now().Format(time.RFC3339)
-	err = /* write initial content to file */
+	err = os.WriteFile(testFile, []byte(initialContent), 0644)
 	if err != nil {
 		fmt.Printf("Error creating file: %v\n", err)
 		return
 	}
-	
+
 	fmt.Printf("Created file: %s\n", testFile)
-	
+
 	fmt.Println("\n=== File Stat Monitoring ===")
-	
-	// TODO: Get initial file stats
-	initialStat, err := /* get file stats */
+
+	// Get initial file stats
+	initialStat, err := os.Stat(testFile)
 	if err != nil {
 		fmt.Printf("Error getting file stats: %v\n", err)
 		return
 	}
-	
+
 	fmt.Printf("Initial file stats:\n")
-	fmt.Printf("  Size: %d bytes\n", /* get file size */)
-	fmt.Printf("  Mode: %s\n", /* get file mode */)
-	fmt.Printf("  ModTime: %s\n", /* get modification time */)
-	
-	// TODO: Monitor file changes with polling
+	fmt.Printf("  Size: %d bytes\n", initialStat.Size())
+	fmt.Printf("  Mode: %s\n", initialStat.Mode())
+	fmt.Printf("  ModTime: %s\n", initialStat.ModTime().Format(time.RFC3339))
+
+	// Monitor file changes with polling
 	fmt.Println("\nStarting file monitoring (polling method)...")
 	fmt.Println("Modify the file in another terminal to see changes")
-	
+
 	go func() {
-		// TODO: Simulate file modifications
+		// Simulate file modifications
 		time.Sleep(2 * time.Second)
-		
-		// TODO: Append to file
+
+		// Append to file
 		appendContent := "\nModified at: " + time.Now().Format(time.RFC3339)
-		f, err := /* open file for append */
+		f, err := os.OpenFile(testFile, os.O_APPEND|os.O_WRONLY, 0644)
 		if err != nil {
 			fmt.Printf("Error opening file: %v\n", err)
 			return
 		}
 		defer f.Close()
-		
-		/* write append content */
+
+		f.WriteString(appendContent)
 		fmt.Println("File modified programmatically")
-		
-		// TODO: Create another file
+
+		// Create another file
 		time.Sleep(2 * time.Second)
 		newFile := filepath.Join(testDir, "new_file.txt")
-		/* create new file with content */
+		os.WriteFile(newFile, []byte("New file content"), 0644)
 		fmt.Printf("Created new file: %s\n", newFile)
-		
-		// TODO: Delete a file
+
+		// Delete a file
 		time.Sleep(2 * time.Second)
-		/* remove new file */
+		os.Remove(newFile)
 		fmt.Printf("Deleted file: %s\n", newFile)
 	}()
-	
-	// TODO: Poll for changes
-	lastModTime := /* get initial modification time */
+
+	// Poll for changes
+	lastModTime := initialStat.ModTime()
 	pollCount := 0
 	maxPolls := 20
-	
+
 	for pollCount < maxPolls {
 		time.Sleep(500 * time.Millisecond)
 		pollCount++
-		
-		// TODO: Check if file still exists
-		currentStat, err := /* get current file stats */
+
+		// Check if file still exists
+		currentStat, err := os.Stat(testFile)
 		if err != nil {
-			if /* check if file not found */ {
+			if os.IsNotExist(err) {
 				fmt.Printf("Poll %d: File deleted!\n", pollCount)
 				break
 			}
 			fmt.Printf("Poll %d: Error checking file: %v\n", pollCount, err)
 			continue
 		}
-		
-		// TODO: Check if file was modified
-		currentModTime := /* get current modification time */
-		if /* compare modification times */ {
+
+		// Check if file was modified
+		currentModTime := currentStat.ModTime()
+		if currentModTime.After(lastModTime) {
 			fmt.Printf("Poll %d: File modified!\n", pollCount)
-			fmt.Printf("  New size: %d bytes\n", /* get new file size */)
+			fmt.Printf("  New size: %d bytes\n", currentStat.Size())
 			fmt.Printf("  New ModTime: %s\n", currentModTime.Format(time.RFC3339))
-			
-			/* update last modification time */
+
+			lastModTime = currentModTime
 		}
 	}
-	
+
 	fmt.Println("\n=== Directory Monitoring ===")
-	
-	// TODO: Monitor directory for new/deleted files
-	initialFiles, err := /* read directory contents */
+
+	// Monitor directory for new/deleted files
+	initialFiles, err := os.ReadDir(testDir)
 	if err != nil {
 		fmt.Printf("Error reading directory: %v\n", err)
 		return
 	}
-	
+
 	fmt.Printf("Initial directory contents (%d items):\n", len(initialFiles))
 	for _, file := range initialFiles {
-		/* print file info */
+		fmt.Printf("  - %s (dir: %t)\n", file.Name(), file.IsDir())
 	}
-	
-	// TODO: Monitor for directory changes
+
+	// Monitor for directory changes
 	fmt.Println("\nMonitoring directory for changes...")
-	
+
 	go func() {
-		// TODO: Create multiple files
+		// Create multiple files
 		for i := 1; i <= 3; i++ {
 			time.Sleep(1 * time.Second)
 			filename := filepath.Join(testDir, fmt.Sprintf("file_%d.txt", i))
-			/* create file with content */
+			content := fmt.Sprintf("Content of file %d", i)
+			os.WriteFile(filename, []byte(content), 0644)
 			fmt.Printf("Created: %s\n", filename)
 		}
-		
-		// TODO: Remove some files
+
+		// Remove some files
 		time.Sleep(2 * time.Second)
-		/* remove first created file */
+		os.Remove(filepath.Join(testDir, "file_1.txt"))
 		fmt.Println("Removed: file_1.txt")
 	}()
-	
-	// TODO: Poll directory changes
+
+	// Poll directory changes
 	lastFileCount := len(initialFiles)
 	dirPollCount := 0
 	maxDirPolls := 15
-	
+
 	for dirPollCount < maxDirPolls {
 		time.Sleep(500 * time.Millisecond)
 		dirPollCount++
-		
-		// TODO: Read current directory contents
-		currentFiles, err := /* read directory */
+
+		// Read current directory contents
+		currentFiles, err := os.ReadDir(testDir)
 		if err != nil {
 			fmt.Printf("Error reading directory: %v\n", err)
 			continue
 		}
-		
+
 		currentFileCount := len(currentFiles)
-		if /* file count changed */ {
-			fmt.Printf("Directory poll %d: File count changed from %d to %d\n", 
+		if currentFileCount != lastFileCount {
+			fmt.Printf("Directory poll %d: File count changed from %d to %d\n",
 				dirPollCount, lastFileCount, currentFileCount)
-			
-			/* update last file count */
+
+			lastFileCount = currentFileCount
 		}
 	}
-	
+
 	fmt.Println("\n=== File Permission Monitoring ===")
-	
-	// TODO: Monitor file permission changes
+
+	// Monitor file permission changes
 	permFile := filepath.Join(testDir, "perm_test.txt")
-	/* create permission test file */
-	
-	// TODO: Get initial permissions
-	initialPerm, err := /* get file permissions */
+	os.WriteFile(permFile, []byte("Permission test"), 0644)
+
+	// Get initial permissions
+	initialStat, err = os.Stat(permFile)
 	if err != nil {
 		fmt.Printf("Error getting permissions: %v\n", err)
 	} else {
-		fmt.Printf("Initial permissions: %s\n", initialPerm)
+		fmt.Printf("Initial permissions: %s\n", initialStat.Mode())
 	}
-	
-	// TODO: Change permissions
-	newPerm := /* set new permission mode */
-	err = /* change file permissions */
+
+	// Change permissions
+	newPerm := os.FileMode(0755)
+	err = os.Chmod(permFile, newPerm)
 	if err != nil {
 		fmt.Printf("Error changing permissions: %v\n", err)
 	} else {
 		fmt.Printf("Changed permissions to: %s\n", newPerm)
 	}
-	
-	// TODO: Verify permission change
-	currentPerm, err := /* get updated permissions */
+
+	// Verify permission change
+	currentStat, err := os.Stat(permFile)
 	if err != nil {
 		fmt.Printf("Error checking new permissions: %v\n", err)
 	} else {
-		fmt.Printf("Current permissions: %s\n", currentPerm)
+		fmt.Printf("Current permissions: %s\n", currentStat.Mode())
 	}
-	
+
 	fmt.Println("\n=== Cleanup ===")
-	
-	// TODO: Clean up test directory
-	err = /* remove entire test directory */
+
+	// Clean up test directory
+	err = os.RemoveAll(testDir)
 	if err != nil {
 		fmt.Printf("Error cleaning up: %v\n", err)
 	} else {
 		fmt.Printf("Cleaned up test directory: %s\n", testDir)
 	}
-	
+
 	fmt.Println("File monitoring demo completed!")
 }

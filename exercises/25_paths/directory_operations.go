@@ -1,12 +1,15 @@
-// directory_operations.go
+// directory_operations.go - SOLUTION
 // Learn directory operations: walking, globbing, watching, and directory management
 
 package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 )
 
 func main() {
@@ -14,17 +17,17 @@ func main() {
 	
 	fmt.Println("\n=== Directory Creation and Management ===")
 	
-	// TODO: Create a test directory structure
+	// Create a test directory structure
 	baseDir := "test_directory_ops"
 	
-	// TODO: Create base directory
-	err := /* create directory */
+	// Create base directory
+	err := os.MkdirAll(baseDir, 0755)
 	if err != nil {
 		fmt.Printf("Error creating base directory: %v\n", err)
 		return
 	}
 	
-	// TODO: Create nested directory structure
+	// Create nested directory structure
 	dirs := []string{
 		"src/main",
 		"src/lib",
@@ -39,8 +42,8 @@ func main() {
 	
 	fmt.Println("Creating directory structure:")
 	for _, dir := range dirs {
-		fullPath := /* join base directory with subdirectory */
-		err := /* create directory with parents */
+		fullPath := filepath.Join(baseDir, dir)
+		err := os.MkdirAll(fullPath, 0755)
 		if err != nil {
 			fmt.Printf("Error creating directory %s: %v\n", dir, err)
 			continue
@@ -48,7 +51,7 @@ func main() {
 		fmt.Printf("  ✅ Created: %s\n", dir)
 	}
 	
-	// TODO: Create some test files
+	// Create some test files
 	testFiles := []string{
 		"src/main/main.go",
 		"src/main/config.go",
@@ -69,11 +72,11 @@ func main() {
 	
 	fmt.Println("\nCreating test files:")
 	for _, file := range testFiles {
-		fullPath := /* join base directory with file path */
+		fullPath := filepath.Join(baseDir, file)
 		
-		// TODO: Create file with some content
-		content := fmt.Sprintf("// %s\n// Generated test file\n", file)
-		err := /* write file with content */
+		// Create file with some content
+		content := fmt.Sprintf("// %s\n// Generated test file\npackage main\n", file)
+		err := os.WriteFile(fullPath, []byte(content), 0644)
 		if err != nil {
 			fmt.Printf("Error creating file %s: %v\n", file, err)
 			continue
@@ -83,13 +86,26 @@ func main() {
 	
 	fmt.Println("\n=== Directory Walking ===")
 	
-	// TODO: Walk directory tree and collect information
+	// Walk directory tree and collect information
 	var totalFiles, totalDirs int
 	var totalSize int64
 	
 	fmt.Printf("Walking directory tree: %s\n", baseDir)
 	
-	err = /* walk directory tree */
+	err = filepath.Walk(baseDir, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		
+		if info.IsDir() {
+			totalDirs++
+		} else {
+			totalFiles++
+			totalSize += info.Size()
+		}
+		
+		return nil
+	})
 	if err != nil {
 		fmt.Printf("Error walking directory: %v\n", err)
 		return
@@ -102,7 +118,7 @@ func main() {
 	
 	fmt.Println("\n=== File Pattern Matching (Glob) ===")
 	
-	// TODO: Find files by patterns
+	// Find files by patterns
 	patterns := []string{
 		"*.go",
 		"*.md", 
@@ -114,26 +130,42 @@ func main() {
 	
 	fmt.Println("Finding files by patterns:")
 	for _, pattern := range patterns {
-		fullPattern := /* join base directory with pattern */
+		fullPattern := filepath.Join(baseDir, pattern)
 		
-		// TODO: Find files matching pattern
-		matches, err := /* glob pattern */
+		// Find files matching pattern
+		matches, err := filepath.Glob(fullPattern)
 		if err != nil {
 			fmt.Printf("  Error with pattern %s: %v\n", pattern, err)
 			continue
 		}
 		
+		// For ** patterns, we need to use Walk since filepath.Glob doesn't support **
+		if strings.Contains(pattern, "**") {
+			matches = []string{}
+			filepath.Walk(baseDir, func(path string, info os.FileInfo, err error) error {
+				if err != nil {
+					return nil
+				}
+				
+				rel, _ := filepath.Rel(baseDir, path)
+				if matchPattern(rel, pattern) {
+					matches = append(matches, path)
+				}
+				return nil
+			})
+		}
+		
 		fmt.Printf("  Pattern '%s': %d matches\n", pattern, len(matches))
 		for _, match := range matches {
-			// TODO: Make path relative to base directory for cleaner output
-			relPath, _ := /* make relative to base directory */
+			// Make path relative to base directory for cleaner output
+			relPath, _ := filepath.Rel(baseDir, match)
 			fmt.Printf("    - %s\n", relPath)
 		}
 	}
 	
 	fmt.Println("\n=== Directory Information ===")
 	
-	// TODO: Get directory information
+	// Get directory information
 	dirsToInspect := []string{
 		"src",
 		"docs", 
@@ -144,10 +176,10 @@ func main() {
 	
 	fmt.Println("Directory information:")
 	for _, dir := range dirsToInspect {
-		fullPath := /* join base directory with subdirectory */
+		fullPath := filepath.Join(baseDir, dir)
 		
-		// TODO: Get directory info
-		info, err := /* get file info */
+		// Get directory info
+		info, err := os.Stat(fullPath)
 		if err != nil {
 			fmt.Printf("  Error getting info for %s: %v\n", dir, err)
 			continue
@@ -158,8 +190,8 @@ func main() {
 		fmt.Printf("    Modified: %s\n", info.ModTime().Format("2006-01-02 15:04:05"))
 		fmt.Printf("    Is Directory: %t\n", info.IsDir())
 		
-		// TODO: Count items in directory
-		entries, err := /* read directory entries */
+		// Count items in directory
+		entries, err := os.ReadDir(fullPath)
 		if err != nil {
 			fmt.Printf("    Error reading directory: %v\n", err)
 		} else {
@@ -177,19 +209,19 @@ func main() {
 	
 	fmt.Println("\n=== Directory Utilities ===")
 	
-	// TODO: Implement directory utilities
+	// Implement directory utilities
 	fmt.Println("Directory utilities:")
 	
-	// TODO: Find empty directories
-	emptyDirs := /* find empty directories */
+	// Find empty directories
+	emptyDirs := findEmptyDirectories(baseDir)
 	fmt.Printf("Empty directories: %d\n", len(emptyDirs))
 	for _, dir := range emptyDirs {
 		relPath, _ := filepath.Rel(baseDir, dir)
 		fmt.Printf("  - %s\n", relPath)
 	}
 	
-	// TODO: Find largest files
-	largestFiles := /* find files sorted by size */
+	// Find largest files
+	largestFiles := findLargestFiles(baseDir)
 	fmt.Printf("Largest files (top 5):\n")
 	for i, file := range largestFiles {
 		if i >= 5 {
@@ -200,8 +232,8 @@ func main() {
 		fmt.Printf("  %d. %s (%d bytes)\n", i+1, relPath, info.Size())
 	}
 	
-	// TODO: Group files by extension
-	filesByExt := /* group files by extension */
+	// Group files by extension
+	filesByExt := groupFilesByExtension(baseDir)
 	fmt.Println("Files by extension:")
 	for ext, files := range filesByExt {
 		if ext == "" {
@@ -212,19 +244,19 @@ func main() {
 	
 	fmt.Println("\n=== Directory Tree Visualization ===")
 	
-	// TODO: Print directory tree
+	// Print directory tree
 	fmt.Printf("Directory tree for %s:\n", baseDir)
-	/* print directory tree */
+	printDirectoryTree(baseDir, "", true)
 	
 	fmt.Println("\n=== Directory Comparison ===")
 	
-	// TODO: Create a second directory for comparison
+	// Create a second directory for comparison
 	compareDir := "test_directory_compare"
-	err = /* create comparison directory */
+	err = os.MkdirAll(compareDir, 0755)
 	if err != nil {
 		fmt.Printf("Error creating comparison directory: %v\n", err)
 	} else {
-		// TODO: Copy some files to comparison directory
+		// Copy some files to comparison directory
 		filesToCopy := []string{
 			"README.md",
 			"go.mod",
@@ -235,30 +267,30 @@ func main() {
 			srcPath := filepath.Join(baseDir, file)
 			dstPath := filepath.Join(compareDir, file)
 			
-			// TODO: Ensure destination directory exists
+			// Ensure destination directory exists
 			dstDir := filepath.Dir(dstPath)
 			os.MkdirAll(dstDir, 0755)
 			
-			// TODO: Copy file
-			err := /* copy file from src to dst */
+			// Copy file
+			err := copyFile(srcPath, dstPath)
 			if err != nil {
 				fmt.Printf("Error copying %s: %v\n", file, err)
 			}
 		}
 		
-		// TODO: Compare directories
+		// Compare directories
 		fmt.Printf("Comparing %s and %s:\n", baseDir, compareDir)
-		/* compare directories and show differences */
+		compareDirectories(baseDir, compareDir)
 	}
 	
 	fmt.Println("\n=== Cleanup ===")
 	
-	// TODO: Clean up test directories
+	// Clean up test directories
 	fmt.Println("Cleaning up test directories...")
 	
 	for _, dir := range []string{baseDir, compareDir} {
 		if _, err := os.Stat(dir); err == nil {
-			err = /* remove directory and all contents */
+			err = os.RemoveAll(dir)
 			if err != nil {
 				fmt.Printf("❌ Failed to remove %s: %v\n", dir, err)
 			} else {
@@ -278,4 +310,206 @@ func main() {
 	fmt.Println("✅ Use defer for cleanup operations")
 	fmt.Println("✅ Consider using temporary directories for testing")
 	fmt.Println("✅ Always validate paths to prevent directory traversal attacks")
+}
+
+// Helper functions
+
+func matchPattern(path, pattern string) bool {
+	// Simple pattern matching for ** (recursive)
+	if strings.Contains(pattern, "**") {
+		parts := strings.Split(pattern, "**")
+		if len(parts) != 2 {
+			return false
+		}
+		
+		prefix := strings.TrimSuffix(parts[0], "/")
+		suffix := strings.TrimPrefix(parts[1], "/")
+		
+		if prefix != "" && !strings.HasPrefix(path, prefix) {
+			return false
+		}
+		
+		if suffix != "" {
+			matched, _ := filepath.Match(suffix, filepath.Base(path))
+			return matched
+		}
+		
+		return true
+	}
+	
+	matched, _ := filepath.Match(pattern, path)
+	return matched
+}
+
+func findEmptyDirectories(root string) []string {
+	var emptyDirs []string
+	
+	filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil || !info.IsDir() {
+			return nil
+		}
+		
+		entries, err := os.ReadDir(path)
+		if err != nil {
+			return nil
+		}
+		
+		if len(entries) == 0 {
+			emptyDirs = append(emptyDirs, path)
+		}
+		
+		return nil
+	})
+	
+	return emptyDirs
+}
+
+func findLargestFiles(root string) []string {
+	type fileInfo struct {
+		path string
+		size int64
+	}
+	
+	var files []fileInfo
+	
+	filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return nil
+		}
+		
+		files = append(files, fileInfo{path: path, size: info.Size()})
+		return nil
+	})
+	
+	// Sort by size (descending)
+	sort.Slice(files, func(i, j int) bool {
+		return files[i].size > files[j].size
+	})
+	
+	var paths []string
+	for _, f := range files {
+		paths = append(paths, f.path)
+	}
+	
+	return paths
+}
+
+func groupFilesByExtension(root string) map[string][]string {
+	filesByExt := make(map[string][]string)
+	
+	filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return nil
+		}
+		
+		ext := filepath.Ext(path)
+		filesByExt[ext] = append(filesByExt[ext], path)
+		return nil
+	})
+	
+	return filesByExt
+}
+
+func printDirectoryTree(root, prefix string, isLast bool) {
+	info, err := os.Stat(root)
+	if err != nil {
+		return
+	}
+	
+	connector := "├── "
+	if isLast {
+		connector = "└── "
+	}
+	
+	if prefix == "" {
+		fmt.Printf("%s\n", filepath.Base(root))
+	} else {
+		fmt.Printf("%s%s%s\n", prefix, connector, info.Name())
+	}
+	
+	if !info.IsDir() {
+		return
+	}
+	
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return
+	}
+	
+	newPrefix := prefix
+	if prefix != "" {
+		if isLast {
+			newPrefix += "    "
+		} else {
+			newPrefix += "│   "
+		}
+	}
+	
+	for i, entry := range entries {
+		isLastEntry := i == len(entries)-1
+		childPath := filepath.Join(root, entry.Name())
+		printDirectoryTree(childPath, newPrefix, isLastEntry)
+	}
+}
+
+func copyFile(src, dst string) error {
+	srcFile, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer srcFile.Close()
+	
+	dstFile, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	defer dstFile.Close()
+	
+	_, err = io.Copy(dstFile, srcFile)
+	return err
+}
+
+func compareDirectories(dir1, dir2 string) {
+	files1 := getFileList(dir1)
+	files2 := getFileList(dir2)
+	
+	// Files only in dir1
+	for file := range files1 {
+		if _, exists := files2[file]; !exists {
+			fmt.Printf("  Only in %s: %s\n", dir1, file)
+		}
+	}
+	
+	// Files only in dir2
+	for file := range files2 {
+		if _, exists := files1[file]; !exists {
+			fmt.Printf("  Only in %s: %s\n", dir2, file)
+		}
+	}
+	
+	// Common files
+	var common int
+	for file := range files1 {
+		if _, exists := files2[file]; exists {
+			common++
+		}
+	}
+	
+	fmt.Printf("  Common files: %d\n", common)
+}
+
+func getFileList(root string) map[string]bool {
+	files := make(map[string]bool)
+	
+	filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return nil
+		}
+		
+		rel, _ := filepath.Rel(root, path)
+		files[rel] = true
+		return nil
+	})
+	
+	return files
 }

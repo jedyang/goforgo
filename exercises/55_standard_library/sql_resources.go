@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 package main
 
 import (
@@ -9,12 +12,7 @@ import (
 
 // 100 Go Mistakes #78, #79: SQL resource management
 //
-// This exercise simulates database patterns without requiring a real database.
-// It covers two critical mistakes:
-// 1. Not closing rows / not checking rows.Err() after iteration
-// 2. Not configuring connection pool settings (MaxOpen, MaxIdle, ConnMaxLifetime)
-//
-// We use mock types that track resource usage to demonstrate these patterns.
+// Solution: Always close rows with defer, check rows.Err(), and configure pool settings.
 
 func main() {
 	fmt.Println("=== SQL Resource Mistakes ===")
@@ -48,7 +46,7 @@ type MockRows struct {
 	data    []string
 	index   int
 	closed  bool
-	scanErr error // Simulates an error partway through iteration
+	scanErr error
 }
 
 func NewMockDB() *MockDB {
@@ -87,7 +85,7 @@ func (r *MockRows) Next() bool {
 		return false
 	}
 	if r.scanErr != nil && r.index == 2 {
-		return false // Stop early due to error
+		return false
 	}
 	return r.index < len(r.data)
 }
@@ -118,14 +116,6 @@ func testRowsClosing() {
 	fmt.Println("--- Rows Closing ---")
 
 	db := NewMockDB()
-
-	// BUG: This function queries but never closes the rows!
-	// When you forget to call rows.Close(), the underlying database connection
-	// is never returned to the pool, causing a connection leak.
-	//
-	// TODO: Use defer rows.Close() immediately after the Query call.
-	// Always close rows even if you return early from the function.
-
 	names := queryUsers(db)
 	fmt.Printf("Got users: %v\n", names)
 
@@ -136,10 +126,10 @@ func testRowsClosing() {
 	}
 }
 
+// FIXED: Added defer rows.Close() immediately after Query
 func queryUsers(db *MockDB) []string {
 	rows := db.Query("SELECT name FROM users")
-	// BUG: Missing rows.Close()!
-	// TODO: Add defer rows.Close() here
+	defer rows.Close() // FIXED: Always close rows!
 
 	var names []string
 	for rows.Next() {
@@ -156,13 +146,6 @@ func testRowsErr() {
 	fmt.Println("--- Rows Error Check ---")
 
 	db := NewMockDB()
-
-	// BUG: After iterating with rows.Next(), you must check rows.Err()
-	// because Next() can stop due to an error, not just end of data.
-	// Ignoring this means you silently process incomplete results.
-	//
-	// TODO: Check rows.Err() after the loop and report any error found.
-
 	names, err := queryUsersWithErrorCheck(db)
 	fmt.Printf("Got users: %v\n", names)
 
@@ -173,6 +156,7 @@ func testRowsErr() {
 	}
 }
 
+// FIXED: Check rows.Err() after the iteration loop
 func queryUsersWithErrorCheck(db *MockDB) ([]string, error) {
 	rows := db.QueryWithError("SELECT name FROM users")
 	defer rows.Close()
@@ -184,8 +168,10 @@ func queryUsersWithErrorCheck(db *MockDB) ([]string, error) {
 		names = append(names, name)
 	}
 
-	// BUG: Not checking rows.Err()!
-	// TODO: Check rows.Err() here and return it if non-nil.
+	// FIXED: Check for errors that stopped the iteration
+	if err := rows.Err(); err != nil {
+		return names, err
+	}
 
 	return names, nil
 }
@@ -195,21 +181,12 @@ func queryUsersWithErrorCheck(db *MockDB) ([]string, error) {
 func testConnectionPool() {
 	fmt.Println("--- Connection Pool ---")
 
-	// BUG: Using the database without configuring connection pool settings.
-	// The defaults are:
-	// - MaxOpenConns: 0 (unlimited!) - can overwhelm the database
-	// - MaxIdleConns: 2 (too low for most apps) - constant reconnection overhead
-	// - ConnMaxLifetime: 0 (connections live forever) - stale connections accumulate
-	//
-	// TODO: Set reasonable pool settings:
-	// - MaxOpenConns: 25
-	// - MaxIdleConns: 10
-	// - ConnMaxLifetime: 5 minutes
-
 	db := NewMockDB()
 
-	// Missing pool configuration!
-	// TODO: Add db.SetMaxOpenConns(), db.SetMaxIdleConns(), db.SetConnMaxLifetime()
+	// FIXED: Configure connection pool settings
+	db.SetMaxOpenConns(25)
+	db.SetMaxIdleConns(10)
+	db.SetConnMaxLifetime(5 * time.Minute)
 
 	var results []string
 	results = append(results, checkPool("MaxOpenConns", db.maxOpen, 25))

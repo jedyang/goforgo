@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 package main
 
 import (
@@ -6,20 +9,12 @@ import (
 	"strings"
 )
 
-// 100 Go Mistakes #52, #53, #54: Error Handling Patterns
+// 100 Go Mistakes #52, #53, #54: Error Handling Patterns (Solution)
 //
-// Three bugs to fix:
-// 1. (#52) processOrder logs the error AND returns it — the caller also
-//    logs it, producing duplicate messages.
-// 2. (#53) processItems ignores the error from shipItem — failed shipments
-//    go unnoticed.
-// 3. (#54) saveReport uses defer w.Close() which silently drops the
-//    Close() error — data may not be flushed and the caller never knows.
-//
-// FIX:
-// 1. Handle errors once: either log or return, not both
+// Fixed all three anti-patterns:
+// 1. Handle errors once (return, don't also log)
 // 2. Always handle returned errors
-// 3. Use named return values to capture defer errors
+// 3. Use named returns to capture defer errors
 
 // --- Simulated logger ---
 
@@ -29,7 +24,7 @@ func logError(msg string) {
 	logMessages = append(logMessages, msg)
 }
 
-// --- Bug 1: Handling error twice ---
+// --- Fix 1: Handle error once ---
 
 func validateOrder(id string) error {
 	if id == "" {
@@ -41,9 +36,8 @@ func validateOrder(id string) error {
 func processOrder(orderID string) error {
 	err := validateOrder(orderID)
 	if err != nil {
-		// BUG: Logs the error AND returns it.
-		// The caller (handleOrder) will also log it → duplicate messages.
-		logError(fmt.Sprintf("processOrder failed: %v", err))
+		// Fixed: Just return with context, don't also log.
+		// The caller is responsible for deciding how to handle it.
 		return fmt.Errorf("processOrder: %w", err)
 	}
 	return nil
@@ -52,12 +46,12 @@ func processOrder(orderID string) error {
 func handleOrder(orderID string) {
 	err := processOrder(orderID)
 	if err != nil {
-		// This is the second time the error gets logged!
+		// This is the ONE place where the error is handled (logged).
 		logError(fmt.Sprintf("handleOrder failed: %v", err))
 	}
 }
 
-// --- Bug 2: Not handling errors ---
+// --- Fix 2: Handle errors from shipItem ---
 
 func shipItem(item string) error {
 	if strings.HasPrefix(item, "fragile") {
@@ -68,15 +62,21 @@ func shipItem(item string) error {
 }
 
 func processItems(items []string) {
+	shipped, failed := 0, 0
 	for _, item := range items {
-		// BUG: Error return value is silently ignored!
-		// If shipping fails, we'll never know.
-		shipItem(item)
+		// Fixed: Capture and handle the error.
+		err := shipItem(item)
+		if err != nil {
+			fmt.Printf("Error shipping %q: %v\n", item, err)
+			failed++
+		} else {
+			shipped++
+		}
 	}
-	fmt.Println("All items processed")
+	fmt.Printf("Processed %d items: %d shipped, %d failed\n", len(items), shipped, failed)
 }
 
-// --- Bug 3: Not handling defer errors ---
+// --- Fix 3: Use named return to capture defer error ---
 
 type DataWriter struct {
 	name   string
@@ -99,11 +99,22 @@ func (w *DataWriter) Close() error {
 	return nil
 }
 
-func saveReport(name string, lines []string) error {
+// Fixed: Named return value (err) lets the defer closure update the
+// return value if Close() fails.
+func saveReport(name string, lines []string) (err error) {
 	w := NewDataWriter(name)
-	// BUG: Close() error is silently dropped by defer!
-	// If flush fails, the caller will never know data wasn't saved.
-	defer w.Close()
+	defer func() {
+		closeErr := w.Close()
+		if closeErr != nil {
+			if err != nil {
+				// Both the body and Close() failed — combine them.
+				err = fmt.Errorf("%w; close %q: %v", err, name, closeErr)
+			} else {
+				// Body succeeded but Close() failed — report it.
+				err = fmt.Errorf("close %q: %v", name, closeErr)
+			}
+		}
+	}()
 
 	for _, line := range lines {
 		w.Write(line)
@@ -114,25 +125,25 @@ func saveReport(name string, lines []string) error {
 func main() {
 	fmt.Println("=== Error Handling Patterns ===")
 
-	// Bug 1: Double handling
-	fmt.Println("--- Bug 1: Handling Error Twice ---")
+	// Fix 1: Single handling point
+	fmt.Println("--- Fix 1: Handle Error Once ---")
 	logMessages = nil
 	handleOrder("")
-	fmt.Printf("Log entries: %d (should be 1, not 2!)\n", len(logMessages))
+	fmt.Printf("Log entries: %d\n", len(logMessages))
 	for i, msg := range logMessages {
 		fmt.Printf("  [%d] %s\n", i+1, msg)
 	}
 
 	fmt.Println()
 
-	// Bug 2: Ignoring errors
-	fmt.Println("--- Bug 2: Ignoring Errors ---")
+	// Fix 2: All errors handled
+	fmt.Println("--- Fix 2: Handle All Errors ---")
 	processItems([]string{"book", "fragile-vase", "laptop"})
 
 	fmt.Println()
 
-	// Bug 3: Defer error dropped
-	fmt.Println("--- Bug 3: Lost Defer Error ---")
+	// Fix 3: Defer error captured
+	fmt.Println("--- Fix 3: Handle Defer Error ---")
 	err := saveReport("empty-report", nil)
 	fmt.Printf("saveReport error: %v\n", err)
 

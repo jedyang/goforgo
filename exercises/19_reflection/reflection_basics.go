@@ -1,4 +1,7 @@
-// reflection_basics.go
+//go:build ignore
+// +build ignore
+
+// reflection_basics.go - SOLUTION
 // Learn reflection in Go - examining types and values at runtime
 
 package main
@@ -8,7 +11,7 @@ import (
 	"reflect"
 )
 
-// TODO: Define structs for reflection examples
+// Define structs for reflection examples
 type Person struct {
 	Name    string `json:"name" validate:"required"`
 	Age     int    `json:"age" validate:"min=0,max=150"`
@@ -31,7 +34,7 @@ func (p *Person) SetName(name string) {
 func main() {
 	fmt.Println("=== Basic Type Information ===")
 	
-	// TODO: Get type information for different values
+	// Get type information for different values
 	values := []interface{}{
 		42,
 		"hello",
@@ -43,15 +46,15 @@ func main() {
 	}
 	
 	for _, v := range values {
-		// TODO: Get type and value using reflection
-		t := /* get type of v */
-		val := /* get value of v */
+		// Get type and value using reflection
+		t := reflect.TypeOf(v)
+		val := reflect.ValueOf(v)
 		
-		fmt.Printf("Value: %v\\n", v)
-		fmt.Printf("  Type: %s\\n", /* get type name */)
-		fmt.Printf("  Kind: %s\\n", /* get type kind */)
-		fmt.Printf("  Value: %v\\n", /* get interface value */)
-		fmt.Printf("  Can set: %t\\n\\n", /* check if settable */)
+		fmt.Printf("Value: %v\n", v)
+		fmt.Printf("  Type: %s\n", t.Name())
+		fmt.Printf("  Kind: %s\n", val.Kind())
+		fmt.Printf("  Value: %v\n", val.Interface())
+		fmt.Printf("  Can set: %t\n\n", val.CanSet())
 	}
 	
 	fmt.Println("=== Struct Field Inspection ===")
@@ -63,157 +66,157 @@ func main() {
 		private: "secret",
 	}
 	
-	// TODO: Inspect struct fields
-	t := /* get type of person */
-	v := /* get value of person */
+	// Inspect struct fields
+	t := reflect.TypeOf(person)
+	v := reflect.ValueOf(person)
 	
-	fmt.Printf("Struct: %s\\n", t.Name())
-	fmt.Printf("Number of fields: %d\\n\\n", /* get number of fields */)
+	fmt.Printf("Struct: %s\n", t.Name())
+	fmt.Printf("Number of fields: %d\n\n", t.NumField())
 	
-	// TODO: Iterate through fields
-	for i := 0; i < /* get number of fields */; i++ {
-		field := /* get field at index i */
-		fieldValue := /* get field value at index i */
+	// Iterate through fields
+	for i := 0; i < t.NumField(); i++ {
+		field := t.Field(i)
+		fieldValue := v.Field(i)
 		
-		fmt.Printf("Field %d:\\n", i)
-		fmt.Printf("  Name: %s\\n", field.Name)
-		fmt.Printf("  Type: %s\\n", field.Type)
-		fmt.Printf("  Value: %v\\n", /* get interface value */)
-		fmt.Printf("  Exported: %t\\n", /* check if field is exported */)
+		fmt.Printf("Field %d:\n", i)
+		fmt.Printf("  Name: %s\n", field.Name)
+		fmt.Printf("  Type: %s\n", field.Type)
+		fmt.Printf("  Value: %v\n", fieldValue.Interface())
+		fmt.Printf("  Exported: %t\n", field.IsExported())
 		
-		// TODO: Get struct tags
-		if tag := /* get "json" tag */; tag != "" {
-			fmt.Printf("  JSON tag: %s\\n", tag)
+		// Get struct tags
+		if tag := field.Tag.Get("json"); tag != "" {
+			fmt.Printf("  JSON tag: %s\n", tag)
 		}
-		if tag := /* get "validate" tag */; tag != "" {
-			fmt.Printf("  Validate tag: %s\\n", tag)
+		if tag := field.Tag.Get("validate"); tag != "" {
+			fmt.Printf("  Validate tag: %s\n", tag)
 		}
 		fmt.Println()
 	}
 	
 	fmt.Println("=== Method Inspection ===")
 	
-	// TODO: Inspect methods
-	fmt.Printf("Number of methods: %d\\n\\n", /* get number of methods */)
+	// Inspect methods
+	fmt.Printf("Number of methods: %d\n\n", t.NumMethod())
 	
-	for i := 0; i < /* get number of methods */; i++ {
-		method := /* get method at index i */
-		fmt.Printf("Method %d: %s\\n", i, method.Name)
-		fmt.Printf("  Type: %s\\n", method.Type)
-		fmt.Printf("  Num inputs: %d\\n", /* get number of input parameters */)
-		fmt.Printf("  Num outputs: %d\\n\\n", /* get number of output parameters */)
+	for i := 0; i < t.NumMethod(); i++ {
+		method := t.Method(i)
+		fmt.Printf("Method %d: %s\n", i, method.Name)
+		fmt.Printf("  Type: %s\n", method.Type)
+		fmt.Printf("  Num inputs: %d\n", method.Type.NumIn())
+		fmt.Printf("  Num outputs: %d\n\n", method.Type.NumOut())
 	}
 	
 	fmt.Println("=== Calling Methods via Reflection ===")
 	
-	// TODO: Call String method
-	stringMethod := /* get method by name "String" */
+	// Call String method
+	stringMethod := v.MethodByName("String")
 	if stringMethod.IsValid() {
-		// TODO: Call method with no arguments
-		results := /* call method with empty args */
+		// Call method with no arguments
+		results := stringMethod.Call([]reflect.Value{})
 		if len(results) > 0 {
-			fmt.Printf("String() result: %s\\n", results[0].String())
+			fmt.Printf("String() result: %s\n", results[0].String())
 		}
 	}
 	
-	// TODO: Call GetInfo method
-	getInfoMethod := /* get method by name "GetInfo" */
+	// Call GetInfo method
+	getInfoMethod := v.MethodByName("GetInfo")
 	if getInfoMethod.IsValid() {
-		results := /* call method */
+		results := getInfoMethod.Call([]reflect.Value{})
 		if len(results) > 0 {
-			fmt.Printf("GetInfo() result: %s\\n", results[0].String())
+			fmt.Printf("GetInfo() result: %s\n", results[0].String())
 		}
 	}
 	
-	fmt.Println("\\n=== Modifying Values ===")
+	fmt.Println("\n=== Modifying Values ===")
 	
-	// TODO: Modify struct fields using reflection
+	// Modify struct fields using reflection
 	// Need pointer to modify
 	personPtr := &Person{Name: "Charlie", Age: 35}
-	v = /* get value of personPtr */
-	v = /* get element that pointer points to */
+	v = reflect.ValueOf(personPtr)
+	v = v.Elem()
 	
-	if /* check if v is settable */ {
-		// TODO: Get and modify Name field
-		nameField := /* get field by name "Name" */
+	if v.CanSet() {
+		// Get and modify Name field
+		nameField := v.FieldByName("Name")
 		if nameField.IsValid() && nameField.CanSet() {
-			fmt.Printf("Original name: %s\\n", nameField.String())
-			/* set name field to "Modified Charlie" */
-			fmt.Printf("Modified name: %s\\n", nameField.String())
+			fmt.Printf("Original name: %s\n", nameField.String())
+			nameField.SetString("Modified Charlie")
+			fmt.Printf("Modified name: %s\n", nameField.String())
 		}
 		
-		// TODO: Get and modify Age field
-		ageField := /* get field by name "Age" */
+		// Get and modify Age field
+		ageField := v.FieldByName("Age")
 		if ageField.IsValid() && ageField.CanSet() {
-			fmt.Printf("Original age: %d\\n", /* get int value */)
-			/* set age field to 40 */
-			fmt.Printf("Modified age: %d\\n", /* get int value */)
+			fmt.Printf("Original age: %d\n", ageField.Int())
+			ageField.SetInt(40)
+			fmt.Printf("Modified age: %d\n", ageField.Int())
 		}
 	}
 	
-	fmt.Printf("Final person: %+v\\n", *personPtr)
+	fmt.Printf("Final person: %+v\n", *personPtr)
 	
-	fmt.Println("\\n=== Working with Slices ===")
+	fmt.Println("\n=== Working with Slices ===")
 	
-	// TODO: Create and modify slice using reflection
+	// Create and modify slice using reflection
 	slice := []int{1, 2, 3, 4, 5}
-	sliceValue := /* get value of slice */
+	sliceValue := reflect.ValueOf(slice)
 	
-	fmt.Printf("Original slice: %v\\n", slice)
-	fmt.Printf("Slice length: %d\\n", /* get slice length */)
-	fmt.Printf("Slice capacity: %d\\n", /* get slice capacity */)
+	fmt.Printf("Original slice: %v\n", slice)
+	fmt.Printf("Slice length: %d\n", sliceValue.Len())
+	fmt.Printf("Slice capacity: %d\n", sliceValue.Cap())
 	
-	// TODO: Access slice elements
+	// Access slice elements
 	for i := 0; i < sliceValue.Len(); i++ {
-		elem := /* get element at index i */
-		fmt.Printf("Element %d: %v\\n", i, /* get interface value */)
+		elem := sliceValue.Index(i)
+		fmt.Printf("Element %d: %v\n", i, elem.Interface())
 	}
 	
-	// TODO: Modify slice elements
+	// Modify slice elements
 	if sliceValue.Len() > 0 {
-		firstElem := /* get element at index 0 */
+		firstElem := sliceValue.Index(0)
 		if firstElem.CanSet() {
-			/* set first element to 100 */
-			fmt.Printf("Modified slice: %v\\n", slice)
+			firstElem.SetInt(100)
+			fmt.Printf("Modified slice: %v\n", slice)
 		}
 	}
 	
-	fmt.Println("\\n=== Type Creation ===")
+	fmt.Println("\n=== Type Creation ===")
 	
-	// TODO: Create new instance of type
-	personType := /* get type of Person{} */
-	newPersonValue := /* create new value of personType */
-	newPerson := /* get interface value as *Person */
+	// Create new instance of type
+	personType := reflect.TypeOf(Person{})
+	newPersonValue := reflect.New(personType)
+	newPerson := newPersonValue.Interface().(*Person)
 	
-	// TODO: Set fields on new instance
-	newPersonReflect := /* get value of newPerson */
-	newPersonReflect = /* get element */
+	// Set fields on new instance
+	newPersonReflect := reflect.ValueOf(newPerson)
+	newPersonReflect = newPersonReflect.Elem()
 	
-	nameField := /* get "Name" field */
+	nameField := newPersonReflect.FieldByName("Name")
 	if nameField.CanSet() {
-		/* set name to "Reflection Created" */
+		nameField.SetString("Reflection Created")
 	}
 	
-	ageField := /* get "Age" field */
+	ageField := newPersonReflect.FieldByName("Age")
 	if ageField.CanSet() {
-		/* set age to 99 */
+		ageField.SetInt(99)
 	}
 	
-	fmt.Printf("Created person: %+v\\n", *newPerson)
+	fmt.Printf("Created person: %+v\n", *newPerson)
 	
-	fmt.Println("\\n=== Interface Conversion ===")
+	fmt.Println("\n=== Interface Conversion ===")
 	
-	// TODO: Check if value implements interface
+	// Check if value implements interface
 	var stringerType = reflect.TypeOf((*fmt.Stringer)(nil)).Elem()
 	
-	personType = /* get type of person */
-	implementsStringer := /* check if personType implements stringerType */
+	personType = reflect.TypeOf(person)
+	implementsStringer := personType.Implements(stringerType)
 	
-	fmt.Printf("Person implements fmt.Stringer: %t\\n", implementsStringer)
+	fmt.Printf("Person implements fmt.Stringer: %t\n", implementsStringer)
 	
 	if implementsStringer {
-		// TODO: Convert to Stringer and call String()
-		stringer := /* convert person to fmt.Stringer */
-		fmt.Printf("Via Stringer interface: %s\\n", stringer.String())
+		// Convert to Stringer and call String()
+		stringer := reflect.ValueOf(person).Interface().(fmt.Stringer)
+		fmt.Printf("Via Stringer interface: %s\n", stringer.String())
 	}
 }

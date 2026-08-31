@@ -1,4 +1,7 @@
-// io_interfaces.go
+//go:build ignore
+// +build ignore
+
+// io_interfaces.go - SOLUTION
 // Learn Go's io interfaces: Reader, Writer, Closer, Seeker
 
 package main
@@ -7,72 +10,133 @@ import (
 	"bytes"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 )
 
-// TODO: Custom Reader implementation
+// Custom Reader implementation
 type CustomReader struct {
 	data []byte
 	pos  int
 }
 
-// TODO: Implement io.Reader interface
+// Implement io.Reader interface
 func (cr *CustomReader) Read(p []byte) (n int, err error) {
-	// TODO: Implement Read method
-	// Read data into p, update position, return bytes read and error
+	if cr.pos >= len(cr.data) {
+		return 0, io.EOF
+	}
+	
+	n = copy(p, cr.data[cr.pos:])
+	cr.pos += n
+	
+	if cr.pos >= len(cr.data) {
+		err = io.EOF
+	}
+	
+	return n, err
 }
 
-// TODO: Custom Writer implementation  
+// Custom Writer implementation  
 type CustomWriter struct {
 	data []byte
 }
 
-// TODO: Implement io.Writer interface
+// Implement io.Writer interface
 func (cw *CustomWriter) Write(p []byte) (n int, err error) {
-	// TODO: Implement Write method
-	// Append p to internal data, return bytes written and error
+	cw.data = append(cw.data, p...)
+	return len(p), nil
 }
 
 func (cw *CustomWriter) String() string {
 	return string(cw.data)
 }
 
-// TODO: Custom ReadWriter implementation
+// Custom ReadWriter implementation
 type CustomReadWriter struct {
-	buffer []byte
+	buffer  []byte
 	readPos int
 }
 
-// TODO: Implement io.Reader
+// Implement io.Reader
 func (crw *CustomReadWriter) Read(p []byte) (n int, err error) {
-	// TODO: Read from buffer starting at readPos
+	if crw.readPos >= len(crw.buffer) {
+		return 0, io.EOF
+	}
+	
+	n = copy(p, crw.buffer[crw.readPos:])
+	crw.readPos += n
+	
+	if crw.readPos >= len(crw.buffer) {
+		err = io.EOF
+	}
+	
+	return n, err
 }
 
-// TODO: Implement io.Writer  
+// Implement io.Writer  
 func (crw *CustomReadWriter) Write(p []byte) (n int, err error) {
-	// TODO: Append to buffer
+	crw.buffer = append(crw.buffer, p...)
+	return len(p), nil
 }
 
-// TODO: Custom Seeker implementation
+// Custom Seeker implementation
 type SeekableBuffer struct {
 	data []byte
 	pos  int64
 }
 
-// TODO: Implement io.Reader
+// Implement io.Reader
 func (sb *SeekableBuffer) Read(p []byte) (n int, err error) {
-	// TODO: Read from current position
+	if sb.pos >= int64(len(sb.data)) {
+		return 0, io.EOF
+	}
+	
+	n = copy(p, sb.data[sb.pos:])
+	sb.pos += int64(n)
+	
+	if sb.pos >= int64(len(sb.data)) {
+		err = io.EOF
+	}
+	
+	return n, err
 }
 
-// TODO: Implement io.Writer
+// Implement io.Writer
 func (sb *SeekableBuffer) Write(p []byte) (n int, err error) {
-	// TODO: Write at current position, expand buffer if needed
+	// Expand buffer if necessary
+	needed := int(sb.pos) + len(p)
+	if needed > len(sb.data) {
+		newData := make([]byte, needed)
+		copy(newData, sb.data)
+		sb.data = newData
+	}
+	
+	n = copy(sb.data[sb.pos:], p)
+	sb.pos += int64(n)
+	
+	return n, nil
 }
 
-// TODO: Implement io.Seeker
+// Implement io.Seeker
 func (sb *SeekableBuffer) Seek(offset int64, whence int) (int64, error) {
-	// TODO: Implement seeking with io.SeekStart, io.SeekCurrent, io.SeekEnd
+	var newPos int64
+	
+	switch whence {
+	case io.SeekStart:
+		newPos = offset
+	case io.SeekCurrent:
+		newPos = sb.pos + offset
+	case io.SeekEnd:
+		newPos = int64(len(sb.data)) + offset
+	default:
+		return 0, fmt.Errorf("invalid whence value")
+	}
+	
+	if newPos < 0 {
+		return 0, fmt.Errorf("negative position")
+	}
+	
+	sb.pos = newPos
+	return newPos, nil
 }
 
 func main() {
@@ -80,20 +144,20 @@ func main() {
 	
 	fmt.Println("\n=== Custom Reader ===")
 	
-	// TODO: Test custom reader
+	// Test custom reader
 	testData := []byte("Hello, World! This is test data for our custom reader.")
-	reader := /* create custom reader with testData */
+	reader := &CustomReader{data: testData, pos: 0}
 	
 	fmt.Printf("Original data: %s\n", testData)
 	fmt.Println("Reading in chunks:")
 	
-	// TODO: Read data in chunks
+	// Read data in chunks
 	buffer := make([]byte, 10)
 	chunkNum := 1
 	
 	for {
-		// TODO: Read next chunk
-		n, err := /* read into buffer */
+		// Read next chunk
+		n, err := reader.Read(buffer)
 		if n > 0 {
 			fmt.Printf("Chunk %d: %q (%d bytes)\n", chunkNum, buffer[:n], n)
 			chunkNum++
@@ -111,8 +175,8 @@ func main() {
 	
 	fmt.Println("\n=== Custom Writer ===")
 	
-	// TODO: Test custom writer
-	writer := /* create custom writer */
+	// Test custom writer
+	writer := &CustomWriter{}
 	
 	testStrings := []string{
 		"First line\n",
@@ -121,9 +185,9 @@ func main() {
 	}
 	
 	fmt.Println("Writing strings:")
-	for i, s := range testStrings {
-		// TODO: Write string to custom writer
-		n, err := /* write string to writer */
+	for _, s := range testStrings {
+		// Write string to custom writer
+		n, err := writer.Write([]byte(s))
 		if err != nil {
 			fmt.Printf("Write error: %v\n", err)
 		} else {
@@ -135,17 +199,15 @@ func main() {
 	
 	fmt.Println("\n=== io.Copy ===")
 	
-	// TODO: Use io.Copy with custom types
-	sourceReader := /* create reader with source data */
-	destWriter := /* create writer for destination */
-	
+	// Use io.Copy with custom types
 	sourceData := "Data to copy from reader to writer using io.Copy"
-	sourceReader = &CustomReader{data: []byte(sourceData), pos: 0}
+	sourceReader := &CustomReader{data: []byte(sourceData), pos: 0}
+	destWriter := &CustomWriter{}
 	
 	fmt.Printf("Source data: %s\n", sourceData)
 	
-	// TODO: Copy data using io.Copy
-	bytesCopied, err := /* copy from reader to writer */
+	// Copy data using io.Copy
+	bytesCopied, err := io.Copy(destWriter, sourceReader)
 	if err != nil {
 		fmt.Printf("Copy error: %v\n", err)
 	} else {
@@ -155,22 +217,22 @@ func main() {
 	
 	fmt.Println("\n=== ReadWriter Interface ===")
 	
-	// TODO: Test ReadWriter
-	readWriter := /* create custom ReadWriter */
+	// Test ReadWriter
+	readWriter := &CustomReadWriter{}
 	
-	// TODO: Write some data
+	// Write some data
 	writeData := "Hello from ReadWriter!"
-	n, err := /* write data to readWriter */
+	n, err := readWriter.Write([]byte(writeData))
 	if err != nil {
 		fmt.Printf("Write error: %v\n", err)
 	} else {
 		fmt.Printf("Wrote %d bytes: %s\n", n, writeData)
 	}
 	
-	// TODO: Read the data back
+	// Read the data back
 	readBuffer := make([]byte, len(writeData))
-	n, err = /* read from readWriter */
-	if err != nil {
+	n, err = readWriter.Read(readBuffer)
+	if err != nil && err != io.EOF {
 		fmt.Printf("Read error: %v\n", err)
 	} else {
 		fmt.Printf("Read %d bytes: %s\n", n, string(readBuffer[:n]))
@@ -178,17 +240,17 @@ func main() {
 	
 	fmt.Println("\n=== Seeker Interface ===")
 	
-	// TODO: Test seeker
-	seekBuffer := /* create seekable buffer */
+	// Test seeker
 	testContent := "0123456789ABCDEFGHIJ"
-	
-	// TODO: Write initial content
-	/* write testContent to seeker */
+	seekBuffer := &SeekableBuffer{
+		data: []byte(testContent),
+		pos:  0,
+	}
 	
 	fmt.Printf("Buffer content: %s\n", testContent)
 	fmt.Println("Testing seek operations:")
 	
-	// TODO: Test different seek operations
+	// Test different seek operations
 	seekTests := []struct {
 		offset int64
 		whence int
@@ -201,16 +263,16 @@ func main() {
 	}
 	
 	for _, test := range seekTests {
-		// TODO: Perform seek operation
-		newPos, err := /* seek with test.offset and test.whence */
+		// Perform seek operation
+		newPos, err := seekBuffer.Seek(test.offset, test.whence)
 		if err != nil {
 			fmt.Printf("%s: Error - %v\n", test.desc, err)
 		} else {
 			fmt.Printf("%s: New position %d\n", test.desc, newPos)
 			
-			// TODO: Read a few bytes from current position
+			// Read a few bytes from current position
 			readBuf := make([]byte, 3)
-			n, err := /* read into readBuf */
+			n, err := seekBuffer.Read(readBuf)
 			if err != nil && err != io.EOF {
 				fmt.Printf("  Read error: %v\n", err)
 			} else if n > 0 {
@@ -221,17 +283,16 @@ func main() {
 	
 	fmt.Println("\n=== Working with Standard Library ===")
 	
-	// TODO: Use custom types with standard library functions
+	// Use custom types with standard library functions
 	
 	// Test with strings.Reader
-	strReader := /* create strings.Reader with test data */
 	testText := "Testing with strings.Reader"
-	strReader = strings.NewReader(testText)
+	strReader := strings.NewReader(testText)
 	
 	fmt.Printf("strings.Reader content: %s\n", testText)
 	
-	// TODO: Read all content using io.ReadAll
-	allContent, err := /* read all from strReader */
+	// Read all content using io.ReadAll
+	allContent, err := io.ReadAll(strReader)
 	if err != nil {
 		fmt.Printf("ReadAll error: %v\n", err)
 	} else {
@@ -240,15 +301,15 @@ func main() {
 	
 	// Test with bytes.Buffer
 	fmt.Println("\nTesting with bytes.Buffer:")
-	buffer := /* create new bytes.Buffer */
+	buffer := &bytes.Buffer{}
 	
-	// TODO: Write to buffer
-	/* write "Buffer test data" to buffer */
+	// Write to buffer
+	buffer.WriteString("Buffer test data")
 	fmt.Printf("Buffer after write: %s\n", buffer.String())
 	
-	// TODO: Read from buffer
+	// Read from buffer
 	readData := make([]byte, 6)
-	n, err = /* read from buffer */
+	n, err = buffer.Read(readData)
 	if err != nil {
 		fmt.Printf("Buffer read error: %v\n", err)
 	} else {
@@ -258,31 +319,31 @@ func main() {
 	
 	fmt.Println("\n=== Chaining I/O Operations ===")
 	
-	// TODO: Chain multiple I/O operations
+	// Chain multiple I/O operations
 	originalData := "Original data for chaining operations"
 	
 	fmt.Printf("Original: %s\n", originalData)
 	
-	// TODO: Create chain: Reader -> Writer1 -> Reader -> Writer2
-	reader1 := /* create reader with originalData */
-	writer1 := /* create writer */
+	// Create chain: Reader -> Writer1 -> Reader -> Writer2
+	reader1 := &CustomReader{data: []byte(originalData), pos: 0}
+	writer1 := &CustomWriter{}
 	
-	// TODO: Copy from reader1 to writer1
-	/* copy from reader1 to writer1 */
+	// Copy from reader1 to writer1
+	io.Copy(writer1, reader1)
 	
 	fmt.Printf("After first copy: %s\n", writer1.String())
 	
-	// TODO: Create reader from writer1 content
-	reader2 := /* create reader from writer1 content */
-	writer2 := /* create second writer */
+	// Create reader from writer1 content
+	reader2 := &CustomReader{data: []byte(writer1.String()), pos: 0}
+	writer2 := &CustomWriter{}
 	
-	// TODO: Copy from reader2 to writer2
-	/* copy from reader2 to writer2 */
+	// Copy from reader2 to writer2
+	io.Copy(writer2, reader2)
 	
 	fmt.Printf("After second copy: %s\n", writer2.String())
 	
-	// TODO: Verify data integrity
+	// Verify data integrity
 	finalData := writer2.String()
-	dataMatches := /* compare original and final data */
+	dataMatches := originalData == finalData
 	fmt.Printf("Data integrity check: %t\n", dataMatches)
 }

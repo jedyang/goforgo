@@ -2,7 +2,10 @@
 // Mistakes #82, #84, #85: Test categorization, execution flags, and table-driven tests
 //
 // This file contains the functions to be tested.
-// Your task is to fix the tests in test_organization_test.go.
+// The solution is in test_organization_test.go.
+
+//go:build ignore
+// +build ignore
 
 package main
 

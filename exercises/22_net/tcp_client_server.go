@@ -1,4 +1,7 @@
-// tcp_client_server.go
+//go:build ignore
+// +build ignore
+
+// tcp_client_server.go - SOLUTION
 // Learn TCP networking with client and server implementations
 
 package main
@@ -19,9 +22,9 @@ func main() {
 	fmt.Println("2. Start client")
 	fmt.Print("Enter choice (1 or 2): ")
 	
-	// TODO: Read user choice
+	// Read user choice
 	reader := bufio.NewReader(os.Stdin)
-	choice, _ := /* read line from reader */
+	choice, _ := reader.ReadString('\n')
 	choice = strings.TrimSpace(choice)
 	
 	switch choice {
@@ -38,8 +41,8 @@ func main() {
 func startServer() {
 	fmt.Println("\n=== Starting TCP Server ===")
 	
-	// TODO: Listen on TCP port 8080
-	listener, err := /* listen on "localhost:8080" */
+	// Listen on TCP port 8080
+	listener, err := net.Listen("tcp", "localhost:8080")
 	if err != nil {
 		fmt.Printf("Error starting server: %v\n", err)
 		return
@@ -50,51 +53,51 @@ func startServer() {
 	fmt.Println("Waiting for connections...")
 	
 	for {
-		// TODO: Accept incoming connections
-		conn, err := /* accept connection */
+		// Accept incoming connections
+		conn, err := listener.Accept()
 		if err != nil {
 			fmt.Printf("Error accepting connection: %v\n", err)
 			continue
 		}
 		
-		// TODO: Handle each connection concurrently
-		go /* handle connection */
+		// Handle each connection concurrently
+		go handleConnection(conn)
 	}
 }
 
 func handleConnection(conn net.Conn) {
 	defer conn.Close()
 	
-	// TODO: Get client address
-	clientAddr := /* get remote address */
+	// Get client address
+	clientAddr := conn.RemoteAddr().String()
 	fmt.Printf("New client connected: %s\n", clientAddr)
 	
-	// TODO: Create scanner to read from connection
-	scanner := /* create scanner for connection */
+	// Create scanner to read from connection
+	scanner := bufio.NewScanner(conn)
 	
-	// TODO: Send welcome message
+	// Send welcome message
 	welcomeMsg := "Welcome to Go TCP Server! Type 'quit' to disconnect.\n"
-	/* write welcome message to connection */
+	conn.Write([]byte(welcomeMsg))
 	
-	for /* scan for messages */ {
-		message := /* get scanned text */
+	for scanner.Scan() {
+		message := scanner.Text()
 		fmt.Printf("Received from %s: %s\n", clientAddr, message)
 		
-		// TODO: Check for quit command
-		if /* check if message is "quit" */ {
-			/* send goodbye message */
+		// Check for quit command
+		if strings.ToLower(strings.TrimSpace(message)) == "quit" {
+			conn.Write([]byte("Goodbye!\n"))
 			fmt.Printf("Client %s disconnected\n", clientAddr)
 			break
 		}
 		
-		// TODO: Echo message back with timestamp
+		// Echo message back with timestamp
 		timestamp := time.Now().Format("15:04:05")
 		response := fmt.Sprintf("[%s] Echo: %s\n", timestamp, message)
-		/* write response to connection */
+		conn.Write([]byte(response))
 	}
 	
-	// TODO: Check for scanner errors
-	if err := /* get scanner error */; err != nil {
+	// Check for scanner errors
+	if err := scanner.Err(); err != nil {
 		fmt.Printf("Connection error: %v\n", err)
 	}
 }
@@ -102,8 +105,8 @@ func handleConnection(conn net.Conn) {
 func startClient() {
 	fmt.Println("\n=== Starting TCP Client ===")
 	
-	// TODO: Connect to server
-	conn, err := /* dial "localhost:8080" */
+	// Connect to server
+	conn, err := net.Dial("tcp", "localhost:8080")
 	if err != nil {
 		fmt.Printf("Error connecting to server: %v\n", err)
 		return
@@ -112,27 +115,27 @@ func startClient() {
 	
 	fmt.Println("Connected to server!")
 	
-	// TODO: Start goroutine to read server messages
+	// Start goroutine to read server messages
 	go func() {
-		scanner := /* create scanner for connection */
-		for /* scan server messages */ {
-			message := /* get scanned text */
+		scanner := bufio.NewScanner(conn)
+		for scanner.Scan() {
+			message := scanner.Text()
 			fmt.Printf("Server: %s\n", message)
 		}
 	}()
 	
-	// TODO: Read user input and send to server
+	// Read user input and send to server
 	fmt.Println("Type messages to send (type 'quit' to exit):")
 	inputScanner := bufio.NewScanner(os.Stdin)
 	
-	for /* scan user input */ {
-		input := /* get input text */
+	for inputScanner.Scan() {
+		input := inputScanner.Text()
 		
-		// TODO: Send message to server
-		/* write input + newline to connection */
+		// Send message to server
+		conn.Write([]byte(input + "\n"))
 		
-		// TODO: Check for quit command
-		if /* input is "quit" */ {
+		// Check for quit command
+		if strings.ToLower(strings.TrimSpace(input)) == "quit" {
 			break
 		}
 	}

@@ -1,3 +1,9 @@
+---
+theme: default
+themeName: "默认主题"
+title: "1103context_usage_summary"
+---
+
 # 11.3 Go Context 使用 (Context Usage)
 
 > Context 是 Go 中控制并发生命周期、传递请求级数据的核心机制。每个接收请求的函数都应该接受 `context.Context` 作为第一个参数。

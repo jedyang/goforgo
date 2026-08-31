@@ -1,3 +1,9 @@
+---
+theme: default
+themeName: "默认主题"
+title: "1002_error_custom_study_notes"
+---
+
 # 10.2 Go 自定义错误类型学习笔记
 
 ## 1. 自定义错误类型 — 实现 error 接口

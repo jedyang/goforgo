@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 // service_discovery.go
 // Learn service discovery patterns for microservices
 
@@ -15,29 +18,41 @@ import (
 	"time"
 )
 
-// TODO: Service instance structure
+// Service instance structure
 type ServiceInstance struct {
-	/* define fields: ID, Name, Host, Port, Health, LastHeartbeat */
+	ID            string    `json:"id"`
+	Name          string    `json:"name"`
+	Host          string    `json:"host"`
+	Port          int       `json:"port"`
+	Health        bool      `json:"health"`
+	LastHeartbeat time.Time `json:"last_heartbeat"`
 }
 
-// TODO: Service registry structure
+// Service registry structure
 type ServiceRegistry struct {
-	/* define fields: services map, mutex for thread safety */
+	services map[string][]ServiceInstance
+	mutex    sync.RWMutex
 }
 
 func main() {
 	fmt.Println("=== Microservice Discovery ===")
 	
-	// TODO: Create service registry
-	registry := /* create new service registry */
+	// Create service registry
+	registry := newServiceRegistry()
 	
-	// TODO: Start health check routine
-	/* start health checker in goroutine */
+	// Start health check routine
+	go registry.startHealthChecker()
 	
 	// Setup HTTP routes
-	http.HandleFunc("/register", /* create register handler with registry */)
-	http.HandleFunc("/discover/", /* create discover handler with registry */)
-	http.HandleFunc("/services", /* create list services handler with registry */)
+	http.HandleFunc("/register", func(w http.ResponseWriter, r *http.Request) {
+		registerHandler(registry, w, r)
+	})
+	http.HandleFunc("/discover/", func(w http.ResponseWriter, r *http.Request) {
+		discoverHandler(registry, w, r)
+	})
+	http.HandleFunc("/services", func(w http.ResponseWriter, r *http.Request) {
+		listServicesHandler(registry, w, r)
+	})
 	http.HandleFunc("/health", healthHandler)
 	
 	// Start multiple service instances for demo
@@ -55,156 +70,160 @@ func main() {
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }
 
-// TODO: Create new service registry
+// Create new service registry
 func newServiceRegistry() *ServiceRegistry {
 	return &ServiceRegistry{
-		/* initialize fields */
+		services: make(map[string][]ServiceInstance),
+		mutex:    sync.RWMutex{},
 	}
 }
 
-// TODO: Register service instance
+// Register service instance
 func (sr *ServiceRegistry) Register(instance ServiceInstance) {
-	/* lock mutex */
-	/* defer unlock mutex */
+	sr.mutex.Lock()
+	defer sr.mutex.Unlock()
 	
-	// TODO: Initialize service map if needed
-	if /* check if services map is nil */ {
-		/* initialize services map */
+	// Initialize service map if needed
+	if sr.services == nil {
+		sr.services = make(map[string][]ServiceInstance)
 	}
 	
-	// TODO: Initialize service slice if needed
-	if /* check if service name doesn't exist in services map */ {
-		/* initialize empty slice for this service */
+	// Initialize service slice if needed
+	if _, exists := sr.services[instance.Name]; !exists {
+		sr.services[instance.Name] = make([]ServiceInstance, 0)
 	}
 	
-	// TODO: Update existing instance or add new one
+	// Update existing instance or add new one
 	found := false
-	for i := range /* iterate over service instances */ {
-		if /* check if instance ID matches */ {
-			/* update existing instance */
+	for i := range sr.services[instance.Name] {
+		if sr.services[instance.Name][i].ID == instance.ID {
+			sr.services[instance.Name][i] = instance
 			found = true
 			break
 		}
 	}
 	
-	if /* check if not found */ {
-		/* append new instance to service slice */
+	if !found {
+		sr.services[instance.Name] = append(sr.services[instance.Name], instance)
 	}
 	
-	/* log service registration */
+	log.Printf("Registered service: %s (%s:%d)", instance.Name, instance.Host, instance.Port)
 }
 
-// TODO: Discover healthy service instances
+// Discover healthy service instances
 func (sr *ServiceRegistry) Discover(serviceName string) []ServiceInstance {
-	/* lock mutex */
-	/* defer unlock mutex */
+	sr.mutex.RLock()
+	defer sr.mutex.RUnlock()
 	
-	instances, exists := /* get instances from services map */
-	if /* check if service doesn't exist */ {
+	instances, exists := sr.services[serviceName]
+	if !exists {
 		return nil
 	}
 	
-	// TODO: Filter healthy instances
+	// Filter healthy instances
 	var healthy []ServiceInstance
 	for _, instance := range instances {
-		if /* check if instance is healthy */ {
-			/* append to healthy slice */
+		if instance.Health {
+			healthy = append(healthy, instance)
 		}
 	}
 	
 	return healthy
 }
 
-// TODO: Get all services
+// Get all services
 func (sr *ServiceRegistry) GetAllServices() map[string][]ServiceInstance {
-	/* lock mutex */
-	/* defer unlock mutex */
+	sr.mutex.RLock()
+	defer sr.mutex.RUnlock()
 	
-	// TODO: Create copy of services map
+	// Create copy of services map
 	result := make(map[string][]ServiceInstance)
-	for name, instances := range /* iterate over services */ {
-		/* copy instances to result */
+	for name, instances := range sr.services {
+		result[name] = make([]ServiceInstance, len(instances))
+		copy(result[name], instances)
 	}
 	
 	return result
 }
 
-// TODO: Health check routine
+// Health check routine
 func (sr *ServiceRegistry) startHealthChecker() {
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 	
 	for range ticker.C {
-		/* lock mutex */
+		sr.mutex.Lock()
 		
-		for serviceName, instances := range /* iterate over services */ {
+		for serviceName, instances := range sr.services {
 			for i := range instances {
-				// TODO: Check if instance is stale
-				if /* check if last heartbeat is older than 1 minute */ {
-					/* mark instance as unhealthy */
-					/* log unhealthy instance */
+				// Check if instance is stale
+				if time.Since(instances[i].LastHeartbeat) > 1*time.Minute {
+					sr.services[serviceName][i].Health = false
+					log.Printf("Marked unhealthy: %s (%s:%d)", 
+						instances[i].Name, instances[i].Host, instances[i].Port)
 				}
 			}
 		}
 		
-		/* unlock mutex */
+		sr.mutex.Unlock()
 	}
 }
 
-// TODO: Register handler
+// Register handler
 func registerHandler(registry *ServiceRegistry, w http.ResponseWriter, r *http.Request) {
-	if /* check if method is not POST */ {
-		/* write method not allowed status */
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
 	
-	// TODO: Parse service instance from request
+	// Parse service instance from request
 	var instance ServiceInstance
-	if err := /* decode JSON from request body */; err != nil {
-		/* write bad request status */
-		/* write error message */
+	if err := json.NewDecoder(r.Body).Decode(&instance); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		fmt.Fprint(w, "Invalid JSON format")
 		return
 	}
 	
-	// TODO: Set registration timestamp
-	/* set LastHeartbeat to current time */
-	/* set Health to true */
+	// Set registration timestamp
+	instance.LastHeartbeat = time.Now()
+	instance.Health = true
 	
-	// TODO: Register the service
-	/* call registry Register method */
+	// Register the service
+	registry.Register(instance)
 	
-	// TODO: Send success response
-	/* write OK status */
-	/* write success message as JSON */
+	// Send success response
+	w.WriteHeader(http.StatusOK)
+	w.Header().Set("Content-Type", "application/json")
+	fmt.Fprint(w, `{"status": "registered"}`)
 }
 
-// TODO: Discover handler
+// Discover handler
 func discoverHandler(registry *ServiceRegistry, w http.ResponseWriter, r *http.Request) {
-	// TODO: Extract service name from URL path
-	serviceName := /* extract service name from r.URL.Path after /discover/ */
+	// Extract service name from URL path
+	serviceName := strings.TrimPrefix(r.URL.Path, "/discover/")
 	
-	if /* check if service name is empty */ {
-		/* write bad request status */
-		/* write error message */
+	if serviceName == "" {
+		w.WriteHeader(http.StatusBadRequest)
+		fmt.Fprint(w, "Service name required")
 		return
 	}
 	
-	// TODO: Discover service instances
-	instances := /* call registry Discover method */
+	// Discover service instances
+	instances := registry.Discover(serviceName)
 	
-	// TODO: Return instances as JSON
-	/* set content type to application/json */
-	/* encode instances as JSON and write response */
+	// Return instances as JSON
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(instances)
 }
 
-// TODO: List services handler
+// List services handler
 func listServicesHandler(registry *ServiceRegistry, w http.ResponseWriter, r *http.Request) {
-	// TODO: Get all services
-	services := /* call registry GetAllServices method */
+	// Get all services
+	services := registry.GetAllServices()
 	
-	// TODO: Return services as JSON
-	/* set content type to application/json */
-	/* encode services as JSON and write response */
+	// Return services as JSON
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(services)
 }
 
 func healthHandler(w http.ResponseWriter, r *http.Request) {

@@ -1,4 +1,7 @@
-// test_doubles.go
+//go:build ignore
+// +build ignore
+
+// test_doubles.go - SOLUTION
 // Learn about test doubles: mocks, stubs, fakes, and dependency injection
 
 package main
@@ -11,276 +14,332 @@ import (
 
 // Domain interfaces that we'll create test doubles for
 
-// TODO: EmailService interface for sending emails
+// EmailService interface for sending emails
 type EmailService interface {
-	// TODO: Define method to send email
+	SendEmail(to, subject, body string) error
 }
 
-// TODO: Database interface for data operations  
+// Database interface for data operations
 type Database interface {
-	// TODO: Define methods for database operations
+	SaveUser(id int, name string) error
+	GetUser(id int) (string, error)
+	DeleteUser(id int) error
 }
 
-// TODO: Logger interface for logging
+// Logger interface for logging
 type Logger interface {
-	// TODO: Define logging methods
+	Log(level, message string)
+	Error(message string)
 }
 
 // Production implementations
 
-// TODO: Real email service implementation
+// Real email service implementation
 type SMTPEmailService struct {
-	// TODO: Define fields for SMTP configuration
+	host string
+	port int
 }
 
-// TODO: Implement EmailService interface
+// Implement EmailService interface
 func (s *SMTPEmailService) SendEmail(to, subject, body string) error {
-	// TODO: Implement real email sending logic
 	// This would normally connect to SMTP server
+	fmt.Printf("Sending email to %s: %s\n", to, subject)
+	return nil
 }
 
-// TODO: Real database implementation
+// Real database implementation
 type PostgreSQLDatabase struct {
-	// TODO: Define fields for database connection
+	connectionString string
 }
 
-// TODO: Implement Database interface methods
+// Implement Database interface methods
 func (db *PostgreSQLDatabase) SaveUser(id int, name string) error {
-	// TODO: Implement real database save logic
+	// This would normally execute SQL INSERT
+	fmt.Printf("Saving user %d: %s to PostgreSQL\n", id, name)
+	return nil
 }
 
 func (db *PostgreSQLDatabase) GetUser(id int) (string, error) {
-	// TODO: Implement real database get logic
+	// This would normally execute SQL SELECT
+	return fmt.Sprintf("User%d", id), nil
 }
 
 func (db *PostgreSQLDatabase) DeleteUser(id int) error {
-	// TODO: Implement real database delete logic
+	// This would normally execute SQL DELETE
+	fmt.Printf("Deleting user %d from PostgreSQL\n", id)
+	return nil
 }
 
-// TODO: Real logger implementation
+// Real logger implementation
 type FileLogger struct {
-	// TODO: Define fields for file logging
+	filename string
 }
 
-// TODO: Implement Logger interface
+// Implement Logger interface
 func (l *FileLogger) Log(level, message string) {
-	// TODO: Implement real file logging
+	// This would normally write to file
+	fmt.Printf("[%s] %s\n", level, message)
 }
 
 func (l *FileLogger) Error(message string) {
-	// TODO: Implement error logging
+	l.Log("ERROR", message)
 }
 
 // Business logic that depends on external services
 
-// TODO: UserService that depends on Database, EmailService, and Logger
+// UserService that depends on Database, EmailService, and Logger
 type UserService struct {
-	// TODO: Define dependencies as interfaces
+	db     Database
+	email  EmailService
+	logger Logger
 }
 
-// TODO: Constructor for UserService
+// Constructor for UserService
 func NewUserService(db Database, email EmailService, logger Logger) *UserService {
-	// TODO: Create UserService with dependencies
+	return &UserService{
+		db:     db,
+		email:  email,
+		logger: logger,
+	}
 }
 
-// TODO: Business method that uses all dependencies
+// Business method that uses all dependencies
 func (us *UserService) RegisterUser(id int, name, email string) error {
-	// TODO: Implement user registration logic:
-	// 1. Validate input
-	// 2. Save user to database
-	// 3. Send welcome email
-	// 4. Log the operation
-	// Handle errors appropriately
+	// Validate input
+	if name == "" {
+		us.logger.Error("Name cannot be empty")
+		return errors.New("name cannot be empty")
+	}
+
+	// Save user to database
+	if err := us.db.SaveUser(id, name); err != nil {
+		us.logger.Error("Failed to save user: " + err.Error())
+		return err
+	}
+
+	// Send welcome email (don't fail registration if this fails)
+	if err := us.email.SendEmail(email, "Welcome!", "Welcome to our service!"); err != nil {
+		us.logger.Error("Failed to send welcome email: " + err.Error())
+		// Continue - don't fail registration
+	}
+
+	// Log the operation
+	us.logger.Log("INFO", "User registered successfully: "+name)
+	return nil
 }
 
 func (us *UserService) GetUser(id int) (string, error) {
-	// TODO: Implement get user logic with logging
+	us.logger.Log("INFO", fmt.Sprintf("Getting user %d", id))
+	return us.db.GetUser(id)
 }
 
 // Test Doubles
 
-// TODO: Mock EmailService - records method calls for verification
+// Mock EmailService - records method calls for verification
 type MockEmailService struct {
-	// TODO: Define fields to track method calls
+	called      bool
+	lastTo      string
+	lastSubject string
+	lastBody    string
+	returnError error
 }
 
-// TODO: Implement EmailService interface for mock
+// Implement EmailService interface for mock
 func (m *MockEmailService) SendEmail(to, subject, body string) error {
-	// TODO: Record the method call and return configured response
+	m.called = true
+	m.lastTo = to
+	m.lastSubject = subject
+	m.lastBody = body
+	return m.returnError
 }
 
-// TODO: Add verification methods
+// Add verification methods
 func (m *MockEmailService) WasCalled() bool {
-	// TODO: Return whether SendEmail was called
+	return m.called
 }
 
 func (m *MockEmailService) GetLastCall() (string, string, string) {
-	// TODO: Return parameters of last call
+	return m.lastTo, m.lastSubject, m.lastBody
 }
 
-// TODO: Stub Database - returns predetermined responses
+func (m *MockEmailService) SetReturnError(err error) {
+	m.returnError = err
+}
+
+// Stub Database - returns predetermined responses
 type StubDatabase struct {
-	// TODO: Define predetermined responses
+	saveError   error
+	getResult   string
+	getError    error
+	deleteError error
 }
 
-// TODO: Implement Database interface for stub
+// Implement Database interface for stub
 func (s *StubDatabase) SaveUser(id int, name string) error {
-	// TODO: Return predetermined response
+	return s.saveError
 }
 
 func (s *StubDatabase) GetUser(id int) (string, error) {
-	// TODO: Return predetermined response
+	return s.getResult, s.getError
 }
 
 func (s *StubDatabase) DeleteUser(id int) error {
-	// TODO: Return predetermined response
+	return s.deleteError
 }
 
-// TODO: Fake Logger - simple working implementation for testing
+// Fake Logger - simple working implementation for testing
 type FakeLogger struct {
-	// TODO: Define simple in-memory storage for logs
+	logs []string
 }
 
-// TODO: Implement Logger interface for fake
+// Implement Logger interface for fake
 func (f *FakeLogger) Log(level, message string) {
-	// TODO: Store log in memory
+	f.logs = append(f.logs, fmt.Sprintf("[%s] %s", level, message))
 }
 
 func (f *FakeLogger) Error(message string) {
-	// TODO: Store error log in memory
+	f.Log("ERROR", message)
 }
 
-// TODO: Add methods to inspect logged messages
+// Add methods to inspect logged messages
 func (f *FakeLogger) GetLogs() []string {
-	// TODO: Return all logged messages
+	return f.logs
 }
 
 func (f *FakeLogger) ContainsLog(message string) bool {
-	// TODO: Check if a specific message was logged
+	for _, log := range f.logs {
+		if strings.Contains(log, message) {
+			return true
+		}
+	}
+	return false
 }
 
 // Test helper functions
 
-// TODO: Test successful user registration
+// Test successful user registration
 func testSuccessfulRegistration() {
 	fmt.Println("Testing successful user registration...")
-	
-	// TODO: Create test doubles
-	mockEmail := /* create mock email service */
-	stubDB := /* create stub database that succeeds */
-	fakeLogger := /* create fake logger */
-	
-	// TODO: Create UserService with test doubles
-	userService := /* create user service with test doubles */
-	
-	// TODO: Call the method being tested
-	err := /* register user with test data */
-	
-	// TODO: Verify the results
+
+	// Create test doubles
+	mockEmail := &MockEmailService{}
+	stubDB := &StubDatabase{} // No errors configured, so operations succeed
+	fakeLogger := &FakeLogger{}
+
+	// Create UserService with test doubles
+	userService := NewUserService(stubDB, mockEmail, fakeLogger)
+
+	// Call the method being tested
+	err := userService.RegisterUser(123, "John Doe", "john@example.com")
+
+	// Verify the results
 	if err != nil {
 		fmt.Printf("❌ Expected no error, got: %v\n", err)
 		return
 	}
-	
-	// TODO: Verify mock was called correctly
+
+	// Verify mock was called correctly
 	if !mockEmail.WasCalled() {
 		fmt.Println("❌ Expected email service to be called")
 		return
 	}
-	
-	// TODO: Verify specific method parameters
+
+	// Verify specific method parameters
 	to, subject, body := mockEmail.GetLastCall()
 	expectedTo := "john@example.com"
 	if to != expectedTo {
 		fmt.Printf("❌ Expected email to %s, got %s\n", expectedTo, to)
 		return
 	}
-	
-	// TODO: Verify logging occurred
+
+	// Verify logging occurred
 	if !fakeLogger.ContainsLog("User registered successfully") {
 		fmt.Println("❌ Expected success log message")
 		return
 	}
-	
+
 	fmt.Println("✅ Successful registration test passed")
 }
 
-// TODO: Test registration with database error
+// Test registration with database error
 func testRegistrationWithDatabaseError() {
 	fmt.Println("Testing registration with database error...")
-	
-	// TODO: Create test doubles
-	mockEmail := /* create mock email service */
-	stubDB := /* create stub database that returns error */
-	fakeLogger := /* create fake logger */
-	
-	// TODO: Create UserService with test doubles
-	userService := /* create user service with test doubles */
-	
-	// TODO: Call the method being tested
-	err := /* register user with test data */
-	
-	// TODO: Verify error handling
+
+	// Create test doubles
+	mockEmail := &MockEmailService{}
+	stubDB := &StubDatabase{
+		saveError: errors.New("database connection failed"),
+	}
+	fakeLogger := &FakeLogger{}
+
+	// Create UserService with test doubles
+	userService := NewUserService(stubDB, mockEmail, fakeLogger)
+
+	// Call the method being tested
+	err := userService.RegisterUser(123, "John Doe", "john@example.com")
+
+	// Verify error handling
 	if err == nil {
 		fmt.Println("❌ Expected error, got nil")
 		return
 	}
-	
-	// TODO: Verify email was NOT sent (since database failed)
+
+	// Verify email was NOT sent (since database failed)
 	if mockEmail.WasCalled() {
 		fmt.Println("❌ Expected email service NOT to be called when database fails")
 		return
 	}
-	
-	// TODO: Verify error was logged
+
+	// Verify error was logged
 	if !fakeLogger.ContainsLog("Failed to save user") {
 		fmt.Println("❌ Expected error log message")
 		return
 	}
-	
+
 	fmt.Println("✅ Database error test passed")
 }
 
-// TODO: Test registration with email service error
+// Test registration with email service error
 func testRegistrationWithEmailError() {
 	fmt.Println("Testing registration with email service error...")
-	
-	// TODO: Create test doubles - email service that returns error
-	mockEmail := /* create mock email service that returns error */
-	stubDB := /* create stub database that succeeds */
-	fakeLogger := /* create fake logger */
-	
-	// TODO: Create UserService and test
-	userService := /* create user service with test doubles */
-	
-	// TODO: Call the method and verify behavior
-	err := /* register user with test data */
-	
-	// TODO: Verify the registration still succeeds even if email fails
+
+	// Create test doubles - email service that returns error
+	mockEmail := &MockEmailService{}
+	mockEmail.SetReturnError(errors.New("SMTP server unavailable"))
+	stubDB := &StubDatabase{} // No error, so save succeeds
+	fakeLogger := &FakeLogger{}
+
+	// Create UserService and test
+	userService := NewUserService(stubDB, mockEmail, fakeLogger)
+
+	// Call the method and verify behavior
+	err := userService.RegisterUser(123, "John Doe", "john@example.com")
+
+	// Verify the registration still succeeds even if email fails
 	if err != nil {
 		fmt.Printf("Registration should succeed even if email fails, got: %v\n", err)
 		return
 	}
-	
-	// TODO: Verify warning was logged about email failure
+
+	// Verify warning was logged about email failure
 	if !fakeLogger.ContainsLog("Failed to send welcome email") {
 		fmt.Println("❌ Expected email failure log message")
 		return
 	}
-	
+
 	fmt.Println("✅ Email error test passed")
 }
 
 func main() {
 	fmt.Println("=== Test Doubles: Mocks, Stubs, and Fakes ===")
-	
+
 	fmt.Println("\nDemonstrating dependency injection and test doubles...")
-	
-	// TODO: Run all test scenarios
+
+	// Run all test scenarios
 	testSuccessfulRegistration()
 	testRegistrationWithDatabaseError()
 	testRegistrationWithEmailError()
-	
+
 	fmt.Println("\n=== Test Doubles Summary ===")
 	fmt.Println("✅ Mock: Verifies behavior (method calls, parameters)")
 	fmt.Println("✅ Stub: Provides predetermined responses")

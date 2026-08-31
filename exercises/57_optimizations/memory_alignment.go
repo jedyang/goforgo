@@ -1,20 +1,8 @@
-// memory_alignment.go
-// Understand how struct field ordering affects memory usage in Go.
-//
-// This exercise covers two important optimization concepts:
-//
-// 1. Struct padding waste: The Go compiler adds padding bytes between fields
-//    to satisfy alignment requirements. A bool (1 byte) followed by an int64
-//    (8-byte aligned) wastes 7 bytes of padding. Reordering fields from
-//    largest to smallest minimizes this waste.
-//
-// 2. Data dependency awareness: When processing data, independent operations
-//    can be structured to help the CPU pipeline execute more efficiently.
-//    Accumulating into separate variables and combining at the end reduces
-//    data dependency chains.
-//
-// Fix the struct field ordering and the accumulator pattern so the
-// program reports improved memory usage and processing.
+//go:build ignore
+// +build ignore
+
+// memory_alignment.go - SOLUTION
+// Struct fields reordered for minimal padding, accumulators parallelized.
 
 package main
 
@@ -23,69 +11,62 @@ import (
 	"unsafe"
 )
 
-// WastefulStruct has poorly ordered fields that waste memory due to padding.
-// The compiler must add padding to align each field to its natural boundary:
-//   - bool: 1 byte aligned
-//   - int64: 8 byte aligned
-//   - int32: 4 byte aligned
-//   - int16: 2 byte aligned
-//   - float64: 8 byte aligned
-//
-// TODO: Reorder the fields from largest alignment to smallest to minimize padding.
-// Group 8-byte fields together, then 4-byte, then 2-byte, then 1-byte.
+// WastefulStruct has poorly ordered fields (kept for comparison).
 type WastefulStruct struct {
-	Active    bool    // 1 byte + 7 padding
-	ID        int64   // 8 bytes
-	Count     int32   // 4 bytes + 4 padding
-	Priority  int16   // 2 bytes + 6 padding
-	Value     float64 // 8 bytes
-	Enabled   bool    // 1 byte + 1 padding
-	Category  int16   // 2 bytes + 4 padding
-	Flags     int32   // 4 bytes
-	Timestamp int64   // 8 bytes
-	Tag       byte    // 1 byte + 7 padding
+	Active    bool
+	ID        int64
+	Count     int32
+	Priority  int16
+	Value     float64
+	Enabled   bool
+	Category  int16
+	Flags     int32
+	Timestamp int64
+	Tag       byte
 }
 
-// OptimizedStruct should have the same fields but reordered to minimize padding.
-// FIX: Reorder fields from largest to smallest alignment requirement.
-// Put all 8-byte fields (int64, float64) first, then 4-byte (int32),
-// then 2-byte (int16), then 1-byte (bool, byte).
+// OptimizedStruct has fields ordered from largest to smallest alignment.
+// Fixed: 8-byte fields first, then 4-byte, then 2-byte, then 1-byte.
 type OptimizedStruct struct {
-	Active    bool    // 1 byte + 7 padding
 	ID        int64   // 8 bytes
-	Count     int32   // 4 bytes + 4 padding
-	Priority  int16   // 2 bytes + 6 padding
 	Value     float64 // 8 bytes
-	Enabled   bool    // 1 byte + 1 padding
-	Category  int16   // 2 bytes + 4 padding
-	Flags     int32   // 4 bytes
 	Timestamp int64   // 8 bytes
-	Tag       byte    // 1 byte + 7 padding
+	Count     int32   // 4 bytes
+	Flags     int32   // 4 bytes
+	Priority  int16   // 2 bytes
+	Category  int16   // 2 bytes
+	Active    bool    // 1 byte
+	Enabled   bool    // 1 byte
+	Tag       byte    // 1 byte + 5 padding to align struct
 }
 
-// sumSequential has a long dependency chain: each addition depends on the
-// previous result, preventing the CPU from pipelining operations.
 func sumSequential(data []int64) int64 {
-	var total int64
-	for _, v := range data {
-		total += v // each iteration depends on the previous total
-	}
-	return total
-}
-
-// sumParallel should use multiple accumulators to break the dependency chain.
-// TODO: Use two (or more) separate accumulator variables, add alternating
-// elements to each, then combine them at the end. This allows the CPU to
-// execute additions in parallel since the accumulators are independent.
-func sumParallel(data []int64) int64 {
-	// FIX: Use two accumulators (total1, total2) and add even-indexed
-	// elements to total1 and odd-indexed elements to total2.
-	// Then return total1 + total2.
 	var total int64
 	for _, v := range data {
 		total += v
 	}
 	return total
+}
+
+// sumParallel uses two accumulators to break the data dependency chain.
+// Fixed: even-indexed elements go to total1, odd-indexed to total2.
+func sumParallel(data []int64) int64 {
+	var total1, total2 int64
+	n := len(data)
+
+	// Process pairs of elements into separate accumulators.
+	i := 0
+	for ; i+1 < n; i += 2 {
+		total1 += data[i]
+		total2 += data[i+1]
+	}
+
+	// Handle the last element if the length is odd.
+	if i < n {
+		total1 += data[i]
+	}
+
+	return total1 + total2
 }
 
 func main() {

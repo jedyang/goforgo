@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 package main
 
 import (
@@ -9,11 +12,8 @@ import (
 
 // 100 Go Mistakes #77: JSON handling pitfalls
 //
-// This exercise covers common JSON mistakes in Go:
-// 1. Embedded struct field promotion and duplicate key confusion
-// 2. time.Time default marshaling (RFC3339) vs custom format
-// 3. json.Number for precise numeric handling vs float64 precision loss
-// 4. omitempty behavior with zero values, nil, and empty strings
+// Solution: Properly namespace embedded fields, implement custom marshalers,
+// use json.Number for precision, and understand omitempty with zero values.
 
 func main() {
 	fmt.Println("=== JSON Mistakes ===")
@@ -40,16 +40,13 @@ type Address struct {
 	City string `json:"city"`
 }
 
-// BUG: When Event embeds both Address and has its own City field,
-// the JSON behavior is confusing. If both the embedded and outer struct
-// have the same JSON key, the outer field wins but it can cause subtle bugs.
-//
-// TODO: Fix the struct so that the Address city is properly namespaced
-// under an "address" key instead of being promoted to top level.
+// FIXED: Give the embedded field a JSON tag to nest it under "address"
+// instead of promoting its fields to the top level.
+// Also removed the shadowing City field.
 type Event struct {
-	Name string `json:"name"`
-	Address
-	City string `json:"city"` // This shadows Address.City!
+	Name    string  `json:"name"`
+	Address Address `json:"address"` // FIXED: Named field with json tag, not embedded
+	City    string  `json:"city"`
 }
 
 func testEmbeddedFields() {
@@ -65,7 +62,6 @@ func testEmbeddedFields() {
 	jsonStr := string(data)
 	fmt.Printf("Marshaled: %s\n", jsonStr)
 
-	// The address city should be in a nested object, not promoted
 	if strings.Contains(jsonStr, `"address"`) && strings.Contains(jsonStr, `"Portland"`) {
 		fmt.Println("PASS: address city is properly nested")
 	} else {
@@ -75,21 +71,33 @@ func testEmbeddedFields() {
 
 // --- Time Handling ---
 
-type Meeting struct {
-	Title string `json:"title"`
-	// BUG: time.Time marshals to RFC3339 by default (e.g., "2025-01-15T14:30:00Z").
-	// But our API expects "2025-01-15" (date only, no time component).
-	//
-	// TODO: Change ScheduledDate to a custom type that implements
-	// json.Marshaler and json.Unmarshaler to output just the date portion.
-	ScheduledDate time.Time `json:"scheduled_date"`
-}
-
-// DateOnly is a wrapper type for date-only JSON serialization.
-// TODO: Implement MarshalJSON and UnmarshalJSON for this type
-// to format as "2006-01-02" (YYYY-MM-DD).
+// FIXED: Use a custom DateOnly type with MarshalJSON/UnmarshalJSON
+// to output just the date portion in YYYY-MM-DD format.
 type DateOnly struct {
 	time.Time
+}
+
+func (d DateOnly) MarshalJSON() ([]byte, error) {
+	return json.Marshal(d.Time.Format("2006-01-02"))
+}
+
+func (d *DateOnly) UnmarshalJSON(data []byte) error {
+	var s string
+	if err := json.Unmarshal(data, &s); err != nil {
+		return err
+	}
+	t, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		return err
+	}
+	d.Time = t
+	return nil
+}
+
+// FIXED: ScheduledDate uses DateOnly instead of time.Time
+type Meeting struct {
+	Title         string   `json:"title"`
+	ScheduledDate DateOnly `json:"scheduled_date"`
 }
 
 func testTimeHandling() {
@@ -97,14 +105,13 @@ func testTimeHandling() {
 
 	m := Meeting{
 		Title:         "Sprint Review",
-		ScheduledDate: time.Date(2025, 1, 15, 14, 30, 0, 0, time.UTC),
+		ScheduledDate: DateOnly{time.Date(2025, 1, 15, 14, 30, 0, 0, time.UTC)},
 	}
 
 	data, _ := json.Marshal(m)
 	jsonStr := string(data)
 	fmt.Printf("Marshaled: %s\n", jsonStr)
 
-	// We want just the date, not the full RFC3339 timestamp
 	if strings.Contains(jsonStr, `"2025-01-15"`) && !strings.Contains(jsonStr, `T14:30`) {
 		fmt.Println("PASS: date formatted as YYYY-MM-DD")
 	} else {
@@ -117,19 +124,18 @@ func testTimeHandling() {
 func testNumericPrecision() {
 	fmt.Println("--- Numeric Precision ---")
 
-	// BUG: By default, json.Unmarshal decodes numbers into float64,
-	// which can lose precision for large integers.
-	// The value 9_999_999_999_999_999 cannot be represented exactly as float64.
-	//
-	// TODO: Use json.NewDecoder with UseNumber() to preserve numeric precision,
-	// then extract the value using json.Number.
+	// FIXED: Use json.NewDecoder with UseNumber() to preserve numeric precision.
+	// json.Number keeps the original string representation, avoiding float64 loss.
 
 	raw := `{"id": 9999999999999999, "amount": 123.456}`
 
-	var result map[string]interface{}
-	json.Unmarshal([]byte(raw), &result)
+	decoder := json.NewDecoder(strings.NewReader(raw))
+	decoder.UseNumber()
 
-	idVal := fmt.Sprintf("%.0f", result["id"].(float64))
+	var result map[string]interface{}
+	decoder.Decode(&result)
+
+	idVal := result["id"].(json.Number).String()
 	fmt.Printf("Decoded ID: %s\n", idVal)
 
 	if idVal == "9999999999999999" {
@@ -141,31 +147,25 @@ func testNumericPrecision() {
 
 // --- OmitEmpty Behavior ---
 
+// FIXED: Removed omitempty from Age, Score, and Verified so zero values are preserved.
+// Fields where "not set" vs "zero" distinction matters should use pointer types.
 type UserProfile struct {
 	Name     string  `json:"name,omitempty"`
 	Email    string  `json:"email,omitempty"`
-	Age      int     `json:"age,omitempty"`
-	Score    float64 `json:"score,omitempty"`
-	Verified bool    `json:"verified,omitempty"`
-	Bio      *string `json:"bio,omitempty"`
+	Age      int     `json:"age"`           // FIXED: removed omitempty
+	Score    float64 `json:"score"`         // FIXED: removed omitempty
+	Verified bool    `json:"verified"`      // FIXED: removed omitempty
+	Bio      *string `json:"bio,omitempty"` // Pointer: nil=absent, ""=present
 }
 
 func testOmitEmpty() {
 	fmt.Println("--- OmitEmpty Behavior ---")
 
-	// BUG: omitempty drops zero-valued fields, but sometimes zero IS a valid value.
-	// A user with age=0 or score=0.0 or verified=false might be intentional.
-	// The Age, Score, and Verified fields should appear in JSON even when zero.
-	//
-	// TODO: Fix the struct tags so that Age, Score, and Verified always appear
-	// in JSON output. Use pointer types for fields where you still want omitempty
-	// to distinguish "not set" from "zero value".
-
 	user := UserProfile{
 		Name:     "Alice",
-		Age:      0,     // Intentionally zero (e.g., unborn entity in a game)
-		Score:    0.0,   // Intentionally zero
-		Verified: false, // Intentionally false
+		Age:      0,
+		Score:    0.0,
+		Verified: false,
 	}
 
 	data, _ := json.Marshal(user)

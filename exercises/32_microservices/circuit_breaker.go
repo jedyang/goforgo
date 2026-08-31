@@ -15,41 +15,57 @@ import (
 	"time"
 )
 
-// TODO: Circuit breaker states
+// Circuit breaker states
 const (
-	/* define constants: StateClosed, StateOpen, StateHalfOpen */
+	StateClosed   = iota
+	StateOpen     = iota
+	StateHalfOpen = iota
 )
 
-// TODO: Circuit breaker structure
+// Circuit breaker structure
 type CircuitBreaker struct {
-	/* define fields: name, maxFailures, timeout, state, failures, lastFailureTime, mutex */
+	name            string
+	maxFailures     int
+	timeout         time.Duration
+	state           int
+	failures        int
+	lastFailureTime time.Time
+	mutex           sync.RWMutex
 }
 
-// TODO: Circuit breaker error types
+// Circuit breaker error types
 var (
-	/* define errors: ErrCircuitOpen, ErrTooManyRequests */
+	ErrCircuitOpen     = errors.New("circuit breaker is open")
+	ErrTooManyRequests = errors.New("too many requests")
+)
+
+// Global circuit breakers for demo
+var (
+	userServiceCB    *CircuitBreaker
+	orderServiceCB   *CircuitBreaker
+	paymentServiceCB *CircuitBreaker
 )
 
 func main() {
 	fmt.Println("=== Circuit Breaker Pattern ===")
-	
-	// TODO: Create circuit breakers for different services
-	userServiceCB := /* create circuit breaker for "user-service" with 3 max failures and 30s timeout */
-	orderServiceCB := /* create circuit breaker for "order-service" with 2 max failures and 20s timeout */
-	paymentServiceCB := /* create circuit breaker for "payment-service" with 5 max failures and 60s timeout */
-	
+
+	// Create circuit breakers for different services
+	userServiceCB = NewCircuitBreaker("user-service", 3, 30*time.Second)
+	orderServiceCB = NewCircuitBreaker("order-service", 2, 20*time.Second)
+	paymentServiceCB = NewCircuitBreaker("payment-service", 5, 60*time.Second)
+
 	// Setup HTTP routes
 	http.HandleFunc("/user/", func(w http.ResponseWriter, r *http.Request) {
-		/* handle user service requests with circuit breaker */
+		handleUserService(userServiceCB, w, r)
 	})
 	http.HandleFunc("/order/", func(w http.ResponseWriter, r *http.Request) {
-		/* handle order service requests with circuit breaker */
+		handleOrderService(orderServiceCB, w, r)
 	})
 	http.HandleFunc("/payment/", func(w http.ResponseWriter, r *http.Request) {
-		/* handle payment service requests with circuit breaker */
+		handlePaymentService(paymentServiceCB, w, r)
 	})
 	http.HandleFunc("/status", statusHandler)
-	
+
 	fmt.Println("Circuit Breaker Demo starting on :8080")
 	fmt.Println("Available endpoints:")
 	fmt.Println("  GET /user/{id} - User service (fails ~30%)")
@@ -57,176 +73,186 @@ func main() {
 	fmt.Println("  GET /payment/{id} - Payment service (fails ~20%)")
 	fmt.Println("  GET /status - Circuit breaker status")
 	fmt.Println("\nTry making multiple requests to see circuit breaker in action!")
-	
+
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }
 
-// TODO: Create new circuit breaker
+// Create new circuit breaker
 func NewCircuitBreaker(name string, maxFailures int, timeout time.Duration) *CircuitBreaker {
 	return &CircuitBreaker{
-		/* initialize all fields */
+		name:        name,
+		maxFailures: maxFailures,
+		timeout:     timeout,
+		state:       StateClosed,
+		failures:    0,
+		mutex:       sync.RWMutex{},
 	}
 }
 
-// TODO: Execute function with circuit breaker protection
+// Execute function with circuit breaker protection
 func (cb *CircuitBreaker) Execute(fn func() (interface{}, error)) (interface{}, error) {
-	/* lock mutex */
-	/* defer unlock mutex */
-	
-	// TODO: Check current state
-	switch /* get current state */ {
-	case /* check if state is open */:
-		// TODO: Check if timeout has passed
-		if /* check if time since last failure > timeout */ {
-			/* set state to half-open */
-			/* log state change */
+	cb.mutex.Lock()
+	defer cb.mutex.Unlock()
+
+	// Check current state
+	switch cb.state {
+	case StateOpen:
+		// Check if timeout has passed
+		if time.Since(cb.lastFailureTime) > cb.timeout {
+			cb.state = StateHalfOpen
+			log.Printf("Circuit breaker %s: OPEN -> HALF-OPEN", cb.name)
 		} else {
-			return nil, /* return circuit open error */
+			return nil, ErrCircuitOpen
 		}
-	case /* check if state is half-open */:
-		// TODO: Allow one request in half-open state
-		/* fall through to execute */
-	case /* check if state is closed */:
-		// TODO: Normal operation
-		/* fall through to execute */
+	case StateHalfOpen:
+		// Allow one request in half-open state
+		// fall through to execute
+	case StateClosed:
+		// Normal operation
+		// fall through to execute
 	}
-	
-	// TODO: Execute the function
-	/* unlock mutex before executing */
+
+	// Execute the function
+	cb.mutex.Unlock()
 	result, err := fn()
-	/* lock mutex again */
-	
+	cb.mutex.Lock()
+
 	if err != nil {
-		/* call onFailure method */
+		cb.onFailure()
 		return nil, err
 	}
-	
-	/* call onSuccess method */
+
+	cb.onSuccess()
 	return result, nil
 }
 
-// TODO: Handle successful execution
+// Handle successful execution
 func (cb *CircuitBreaker) onSuccess() {
-	/* reset failures to 0 */
-	/* set state to closed */
-	if /* check if state was not closed before */ {
-		/* log state change to closed */
+	cb.failures = 0
+	prevState := cb.state
+	cb.state = StateClosed
+	if prevState != StateClosed {
+		log.Printf("Circuit breaker %s: %s -> CLOSED", cb.name, cb.stateString(prevState))
 	}
 }
 
-// TODO: Handle failed execution
+// Handle failed execution
 func (cb *CircuitBreaker) onFailure() {
-	/* increment failures */
-	/* set lastFailureTime to current time */
-	
-	if /* check if failures >= maxFailures and state is closed */ {
-		/* set state to open */
-		/* log state change to open */
+	cb.failures++
+	cb.lastFailureTime = time.Now()
+
+	if cb.failures >= cb.maxFailures && cb.state == StateClosed {
+		cb.state = StateOpen
+		log.Printf("Circuit breaker %s: CLOSED -> OPEN (failures: %d)", cb.name, cb.failures)
 	}
 }
 
-// TODO: Get current state (thread-safe)
+// Get current state (thread-safe)
 func (cb *CircuitBreaker) GetState() string {
-	/* lock mutex */
-	/* defer unlock mutex */
-	
-	switch /* get current state */ {
-	case /* state closed */:
+	cb.mutex.RLock()
+	defer cb.mutex.RUnlock()
+
+	return cb.stateString(cb.state)
+}
+
+// Get current failure count (thread-safe)
+func (cb *CircuitBreaker) GetFailures() int {
+	cb.mutex.RLock()
+	defer cb.mutex.RUnlock()
+	return cb.failures
+}
+
+func (cb *CircuitBreaker) stateString(state int) string {
+	switch state {
+	case StateClosed:
 		return "CLOSED"
-	case /* state open */:
+	case StateOpen:
 		return "OPEN"
-	case /* state half-open */:
+	case StateHalfOpen:
 		return "HALF-OPEN"
 	default:
 		return "UNKNOWN"
 	}
 }
 
-// TODO: Get current failure count (thread-safe)
-func (cb *CircuitBreaker) GetFailures() int {
-	/* lock mutex */
-	/* defer unlock mutex */
-	return /* return failures */
-}
-
-// TODO: User service handler with circuit breaker
+// User service handler with circuit breaker
 func handleUserService(cb *CircuitBreaker, w http.ResponseWriter, r *http.Request) {
-	userID := /* extract user ID from URL path after /user/ */
-	
+	userID := strings.TrimPrefix(r.URL.Path, "/user/")
+
 	result, err := cb.Execute(func() (interface{}, error) {
-		return /* call simulateUserService with userID */
+		return simulateUserService(userID)
 	})
-	
+
 	if err != nil {
-		if /* check if error is circuit open */ {
-			/* write service unavailable status */
-			/* write circuit breaker open message */
+		if err == ErrCircuitOpen {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			fmt.Fprint(w, "User service temporarily unavailable (circuit breaker open)")
 		} else {
-			/* write internal server error status */
-			/* write error message */
+			w.WriteHeader(http.StatusInternalServerError)
+			fmt.Fprintf(w, "User service error: %v", err)
 		}
 		return
 	}
-	
-	/* set content type to application/json */
-	/* write result as JSON */
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(result)
 }
 
-// TODO: Order service handler with circuit breaker
+// Order service handler with circuit breaker
 func handleOrderService(cb *CircuitBreaker, w http.ResponseWriter, r *http.Request) {
-	orderID := /* extract order ID from URL path after /order/ */
-	
+	orderID := strings.TrimPrefix(r.URL.Path, "/order/")
+
 	result, err := cb.Execute(func() (interface{}, error) {
-		return /* call simulateOrderService with orderID */
+		return simulateOrderService(orderID)
 	})
-	
+
 	if err != nil {
-		if /* check if error is circuit open */ {
-			/* write service unavailable status */
-			/* write circuit breaker open message */
+		if err == ErrCircuitOpen {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			fmt.Fprint(w, "Order service temporarily unavailable (circuit breaker open)")
 		} else {
-			/* write internal server error status */
-			/* write error message */
+			w.WriteHeader(http.StatusInternalServerError)
+			fmt.Fprintf(w, "Order service error: %v", err)
 		}
 		return
 	}
-	
-	/* set content type to application/json */
-	/* write result as JSON */
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(result)
 }
 
-// TODO: Payment service handler with circuit breaker
+// Payment service handler with circuit breaker
 func handlePaymentService(cb *CircuitBreaker, w http.ResponseWriter, r *http.Request) {
-	paymentID := /* extract payment ID from URL path after /payment/ */
-	
+	paymentID := strings.TrimPrefix(r.URL.Path, "/payment/")
+
 	result, err := cb.Execute(func() (interface{}, error) {
-		return /* call simulatePaymentService with paymentID */
+		return simulatePaymentService(paymentID)
 	})
-	
+
 	if err != nil {
-		if /* check if error is circuit open */ {
-			/* write service unavailable status */
-			/* write circuit breaker open message */
+		if err == ErrCircuitOpen {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			fmt.Fprint(w, "Payment service temporarily unavailable (circuit breaker open)")
 		} else {
-			/* write internal server error status */
-			/* write error message */
+			w.WriteHeader(http.StatusInternalServerError)
+			fmt.Fprintf(w, "Payment service error: %v", err)
 		}
 		return
 	}
-	
-	/* set content type to application/json */
-	/* write result as JSON */
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(result)
 }
 
 // Simulate user service (fails ~30% of the time)
 func simulateUserService(userID string) (map[string]interface{}, error) {
 	// Simulate network delay
 	time.Sleep(time.Duration(rand.Intn(100)) * time.Millisecond)
-	
+
 	if rand.Float32() < 0.3 {
 		return nil, errors.New("user service unavailable")
 	}
-	
+
 	return map[string]interface{}{
 		"user_id": userID,
 		"name":    fmt.Sprintf("User%s", userID),
@@ -238,11 +264,11 @@ func simulateUserService(userID string) (map[string]interface{}, error) {
 // Simulate order service (fails ~50% of the time)
 func simulateOrderService(orderID string) (map[string]interface{}, error) {
 	time.Sleep(time.Duration(rand.Intn(150)) * time.Millisecond)
-	
+
 	if rand.Float32() < 0.5 {
 		return nil, errors.New("order service timeout")
 	}
-	
+
 	return map[string]interface{}{
 		"order_id": orderID,
 		"status":   "confirmed",
@@ -254,11 +280,11 @@ func simulateOrderService(orderID string) (map[string]interface{}, error) {
 // Simulate payment service (fails ~20% of the time)
 func simulatePaymentService(paymentID string) (map[string]interface{}, error) {
 	time.Sleep(time.Duration(rand.Intn(200)) * time.Millisecond)
-	
+
 	if rand.Float32() < 0.2 {
 		return nil, errors.New("payment service error")
 	}
-	
+
 	return map[string]interface{}{
 		"payment_id": paymentID,
 		"status":     "processed",
@@ -268,25 +294,24 @@ func simulatePaymentService(paymentID string) (map[string]interface{}, error) {
 }
 
 func statusHandler(w http.ResponseWriter, r *http.Request) {
-	// This would be populated by the circuit breakers created in main()
 	status := map[string]interface{}{
 		"timestamp": time.Now().Format(time.RFC3339),
 		"circuit_breakers": map[string]interface{}{
 			"user-service": map[string]interface{}{
-				"state":    "CLOSED",
-				"failures": 0,
+				"state":    userServiceCB.GetState(),
+				"failures": userServiceCB.GetFailures(),
 			},
 			"order-service": map[string]interface{}{
-				"state":    "OPEN",
-				"failures": 5,
+				"state":    orderServiceCB.GetState(),
+				"failures": orderServiceCB.GetFailures(),
 			},
 			"payment-service": map[string]interface{}{
-				"state":    "HALF-OPEN",
-				"failures": 2,
+				"state":    paymentServiceCB.GetState(),
+				"failures": paymentServiceCB.GetFailures(),
 			},
 		},
 	}
-	
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(status)
 }

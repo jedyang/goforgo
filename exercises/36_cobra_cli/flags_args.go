@@ -1,11 +1,8 @@
-// flags_args.go
+//go:build ignore
+// +build ignore
+
+// flags_args.go - Solution
 // Learn Cobra flags and advanced argument handling
-//
-// Cobra provides powerful flag handling capabilities including persistent flags,
-// required flags, default values, and flag binding. This exercise demonstrates
-// various flag types and argument validation techniques.
-//
-// I AM NOT DONE YET!
 
 package main
 
@@ -33,83 +30,68 @@ var processCmd = &cobra.Command{
 	Use:   "process [file...]",
 	Short: "Process files with various options",
 	Long:  `Process one or more files with configurable options using flags.`,
-	// TODO: Set Args to require at least one argument
-	// Args: cobra.???,
+	Args:  cobra.MinimumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
-		// TODO: Check if verbose flag is set and print debug info
-		// if ??? {
-		//     fmt.Printf("Verbose mode enabled\n")
-		//     fmt.Printf("Output format: %s\n", ???)
-		// }
+		if verbose {
+			fmt.Printf("Verbose mode enabled\n")
+			fmt.Printf("Output format: %s\n", output)
+		}
 		
-		// TODO: Get the format flag value
-		// format, _ := cmd.Flags().GetString(???)
+		format, _ := cmd.Flags().GetString("format")
+		count, _ := cmd.Flags().GetInt("count")
 		
-		// TODO: Get the count flag value  
-		// count, _ := cmd.Flags().GetInt(???)
+		fmt.Printf("Processing %d files in %s format\n", len(args), format)
+		fmt.Printf("Max items to process: %d\n", count)
 		
-		// TODO: Print processing information
-		// fmt.Printf("Processing %d files in %s format\n", ???, ???)
-		// fmt.Printf("Max items to process: %d\n", ???)
-		
-		// TODO: List all files to process
-		// for i, file := range ??? {
-		//     fmt.Printf("File %d: %s\n", i+1, ???)
-		// }
+		for i, file := range args {
+			fmt.Printf("File %d: %s\n", i+1, file)
+		}
 	},
 }
 
 var searchCmd = &cobra.Command{
 	Use:   "search <query>",
 	Short: "Search with query and options",
-	// TODO: Set Args to require exactly one argument
-	// Args: cobra.???,
+	Args:  cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		query := args[0]
 		
-		// TODO: Get the case-sensitive flag
-		// caseSensitive, _ := cmd.Flags().GetBool(???)
+		caseSensitive, _ := cmd.Flags().GetBool("case-sensitive")
+		limit, _ := cmd.Flags().GetInt("limit")
+		exclude, _ := cmd.Flags().GetStringSlice("exclude")
 		
-		// TODO: Get the limit flag  
-		// limit, _ := cmd.Flags().GetInt(???)
+		fmt.Printf("Searching for: %s\n", query)
+		fmt.Printf("Case sensitive: %t\n", caseSensitive)
+		fmt.Printf("Result limit: %d\n", limit)
 		
-		// TODO: Get the exclude flag (string slice)
-		// exclude, _ := cmd.Flags().GetStringSlice(???)
-		
-		// TODO: Print search parameters
-		// fmt.Printf("Searching for: %s\n", ???)
-		// fmt.Printf("Case sensitive: %t\n", ???)
-		// fmt.Printf("Result limit: %d\n", ???)
-		
-		// TODO: Print excluded terms if any
-		// if len(???) > 0 {
-		//     fmt.Printf("Excluding: %s\n", strings.Join(???, ", "))
-		// }
+		if len(exclude) > 0 {
+			fmt.Printf("Excluding: %s\n", strings.Join(exclude, ", "))
+		}
 	},
 }
 
 func init() {
-	// TODO: Add persistent flags to root command (available to all subcommands)
-	// rootCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "Enable verbose output")
-	// rootCmd.PersistentFlags().StringVarP(&output, "output", "o", "text", "Output format (text, json, xml)")
+	// Add persistent flags to root command (available to all subcommands)
+	rootCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "Enable verbose output")
+	rootCmd.PersistentFlags().StringVarP(&output, "output", "o", "text", "Output format (text, json, xml)")
 
-	// TODO: Add the process command to root
-	// rootCmd.AddCommand(???)
+	// Add the process command to root
+	rootCmd.AddCommand(processCmd)
 	
-	// TODO: Add local flags to process command
-	// processCmd.Flags().String("format", "default", "Processing format")
-	// processCmd.Flags().IntP("count", "c", 10, "Maximum number of items to process")
+	// Add local flags to process command
+	processCmd.Flags().String("format", "default", "Processing format")
+	processCmd.Flags().IntP("count", "c", 10, "Maximum number of items to process")
 
-	// TODO: Add the search command to root
-	// rootCmd.AddCommand(???)
+	// Add the search command to root
+	rootCmd.AddCommand(searchCmd)
 	
-	// TODO: Add flags to search command
-	// searchCmd.Flags().Bool("case-sensitive", false, "Perform case-sensitive search")
-	// searchCmd.Flags().IntP("limit", "l", 100, "Maximum number of results")
-	// searchCmd.Flags().StringSlice("exclude", []string{}, "Terms to exclude from search")
+	// Add flags to search command
+	searchCmd.Flags().Bool("case-sensitive", false, "Perform case-sensitive search")
+	searchCmd.Flags().IntP("limit", "l", 100, "Maximum number of results")
+	searchCmd.Flags().StringSlice("exclude", []string{}, "Terms to exclude from search")
 	
-	// TODO: Mark the case-sensitive flag as required
-	// searchCmd.MarkFlagRequired(???)
+	// Mark the case-sensitive flag as required
+	searchCmd.MarkFlagRequired("case-sensitive")
 }
 
 func main() {

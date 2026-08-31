@@ -5,16 +5,11 @@ import (
 	"fmt"
 )
 
-// 100 Go Mistakes #50, #51: Error Comparison
+// 100 Go Mistakes #50, #51: Error Comparison (Solution)
 //
-// Two common mistakes when checking errors:
-// - #50: Using type assertion (err.(*Type)) on wrapped errors — fails
-//        because the outer error is *fmt.wrapError, not your custom type.
-// - #51: Using == comparison (err == sentinel) on wrapped errors — fails
-//        because the outer error is a different object than the sentinel.
-//
-// FIX: Replace type assertions with errors.As() and == with errors.Is().
-// Both functions walk the entire wrapping chain to find a match.
+// Fixed: Use errors.As for type checks and errors.Is for sentinel checks.
+// Both functions walk the entire wrapping chain, finding matches that
+// type assertions and == would miss.
 
 // --- Custom error types ---
 
@@ -77,46 +72,37 @@ func callAPI() error {
 func main() {
 	fmt.Println("=== Error Comparison ===")
 
-	// --- Mistake #50: Type assertions fail on wrapped errors ---
-	fmt.Println("--- Mistake #50: Type Assertion on Wrapped Errors ---")
+	// Fix #50: Use errors.As to extract error types through wrapping chain
+	fmt.Println("--- Fix #50: errors.As Unwraps the Chain ---")
 
 	err := validateAge(200)
-	// BUG: Type assertion fails — err is *fmt.wrapError, not *ValidationError.
-	// The ValidationError is inside the wrapping chain, but .(type) only
-	// checks the outermost error.
-	if ve, ok := err.(*ValidationError); ok {
+	// Fixed: errors.As walks the chain and finds *ValidationError inside.
+	var ve *ValidationError
+	if errors.As(err, &ve) {
 		fmt.Printf("Validation error: field=%q msg=%q\n", ve.Field, ve.Message)
-	} else {
-		fmt.Println("FAIL: type assertion missed ValidationError")
 	}
 
 	err = findUser(99)
-	// BUG: Same problem — type assertion can't see through wrapping.
-	if nfe, ok := err.(*NotFoundError); ok {
+	// Fixed: errors.As finds *NotFoundError even though it's wrapped.
+	var nfe *NotFoundError
+	if errors.As(err, &nfe) {
 		fmt.Printf("Not found: %s id=%d\n", nfe.Resource, nfe.ID)
-	} else {
-		fmt.Println("FAIL: type assertion missed NotFoundError")
 	}
 
 	fmt.Println()
 
-	// --- Mistake #51: == comparison fails on wrapped sentinel errors ---
-	fmt.Println("--- Mistake #51: == Comparison on Wrapped Errors ---")
+	// Fix #51: Use errors.Is to check sentinel errors through wrapping chain
+	fmt.Println("--- Fix #51: errors.Is Unwraps the Chain ---")
 
 	err = checkAccess("viewer")
-	// BUG: == can't see through wrapping. The outer error is a *fmt.wrapError,
-	// not ErrPermission itself.
-	if err == ErrPermission {
+	// Fixed: errors.Is walks the chain and finds ErrPermission inside.
+	if errors.Is(err, ErrPermission) {
 		fmt.Println("Permission denied - access rejected")
-	} else {
-		fmt.Println("FAIL: == missed ErrPermission")
 	}
 
 	err = callAPI()
-	// BUG: Same problem with ==.
-	if err == ErrRateLimit {
+	// Fixed: errors.Is finds ErrRateLimit even through wrapping.
+	if errors.Is(err, ErrRateLimit) {
 		fmt.Println("Rate limited - will retry")
-	} else {
-		fmt.Println("FAIL: == missed ErrRateLimit")
 	}
 }

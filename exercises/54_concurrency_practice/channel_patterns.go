@@ -1,4 +1,4 @@
-// channel_patterns.go
+// channel_patterns.go - SOLUTION
 // Learn correct channel usage patterns and avoid common channel mistakes
 //
 // Mistakes #64-67 from "100 Go Mistakes":
@@ -16,19 +16,28 @@ import (
 
 // === Part 1: Select Priority (Mistake #64) ===
 
-// priorityReceiver should drain the high-priority channel before processing
-// low-priority messages. When both channels have data, select picks randomly,
-// so you can't rely on case order for priority.
-//
-// BUG: This implementation assumes putting highPri first in select gives it
-// priority, but Go's select is random when multiple cases are ready.
-//
-// TODO: Fix by checking the high-priority channel in a nested select or
-// by draining it first in a separate loop before checking low-priority.
+// priorityReceiver drains the high-priority channel first before considering
+// low-priority messages. Uses a nested select pattern to enforce priority.
 func priorityReceiver(highPri <-chan string, lowPri <-chan string, results chan<- string) {
 	for {
-		// BUG: select chooses randomly between ready cases,
-		// so high-priority messages aren't guaranteed to be processed first
+		// FIX: Always try high priority first in a non-blocking check
+		select {
+		case msg, ok := <-highPri:
+			if !ok {
+				highPri = nil
+			} else {
+				results <- fmt.Sprintf("[HIGH] %s", msg)
+				continue
+			}
+		default:
+			// No high-priority message ready, fall through
+		}
+
+		// Only check low priority if high priority is empty
+		if highPri == nil && lowPri == nil {
+			return
+		}
+
 		select {
 		case msg, ok := <-highPri:
 			if !ok {
@@ -52,29 +61,16 @@ func priorityReceiver(highPri <-chan string, lowPri <-chan string, results chan<
 
 // === Part 2: Notification Channels (Mistake #65) ===
 
-// worker does some work and signals completion.
-//
-// BUG: Uses chan bool for pure signaling. The bool value is meaningless -
-// it's just used as a notification that work is done.
-//
-// TODO: Change done channel to chan struct{} and send struct{}{} instead of true.
-// chan struct{} is the idiomatic Go pattern for signaling because it uses zero memory.
-func worker(id int, done chan bool, results chan<- string) {
+// worker does some work and signals completion using chan struct{} (zero-size).
+func worker(id int, done chan struct{}, results chan<- string) {
 	results <- fmt.Sprintf("worker %d: finished", id)
-	done <- true // Wasteful: the bool value carries no information
+	done <- struct{}{} // FIX: Use struct{}{} for zero-cost signaling
 }
 
 // === Part 3: Nil Channels (Mistake #66) ===
 
-// fanIn merges two channels into one. When one source is exhausted, it should
-// stop checking that source.
-//
-// BUG: When a channel is closed, the receive returns the zero value immediately.
-// Without setting closed channels to nil, the select keeps hitting the closed
-// channel case and producing zero-value results.
-//
-// TODO: Set a channel to nil after it's closed. A nil channel in select
-// blocks forever, effectively disabling that case.
+// fanIn merges two channels into one. When a channel is closed, it's set to nil
+// to disable that select case.
 func fanIn(ch1, ch2 <-chan int) []int {
 	var results []int
 	active := 2
@@ -84,15 +80,14 @@ func fanIn(ch1, ch2 <-chan int) []int {
 		case v, ok := <-ch1:
 			if !ok {
 				active--
-				// BUG: ch1 is closed but not set to nil.
-				// select will keep picking this case, returning zero values.
+				ch1 = nil // FIX: Set to nil so select ignores this case
 				continue
 			}
 			results = append(results, v)
 		case v, ok := <-ch2:
 			if !ok {
 				active--
-				// BUG: same problem as ch1
+				ch2 = nil // FIX: Set to nil so select ignores this case
 				continue
 			}
 			results = append(results, v)
@@ -103,22 +98,18 @@ func fanIn(ch1, ch2 <-chan int) []int {
 
 // === Part 4: Channel Sizing (Mistake #67) ===
 
-// produceValues creates goroutines that send values on a channel.
-//
-// BUG: The channel is unbuffered, so goroutines block on send until someone
-// reads. If there are more producers than the consumer reads, goroutines leak.
-//
-// TODO: Make the channel buffered with capacity equal to the number of producers.
+// produceValues creates goroutines that send values on a buffered channel.
 func produceValues(n int) []int {
-	// BUG: Unbuffered channel - producers block until consumer reads each value
-	ch := make(chan int)
+	// FIX: Buffer the channel to match the number of producers
+	// This prevents goroutines from blocking on send
+	ch := make(chan int, n)
 	var wg sync.WaitGroup
 
 	for i := 0; i < n; i++ {
 		wg.Add(1)
 		go func(val int) {
 			defer wg.Done()
-			ch <- val // Blocks on unbuffered channel
+			ch <- val
 		}(i)
 	}
 
@@ -165,8 +156,8 @@ func main() {
 	fmt.Println()
 	fmt.Println("=== Notification Channels (Mistake #65) ===")
 
-	// BUG: Using chan bool when chan struct{} is more appropriate
-	done := make(chan bool, 3)
+	// FIX: Use chan struct{} for signaling - zero memory cost
+	done := make(chan struct{}, 3)
 	notifyResults := make(chan string, 3)
 
 	for i := 1; i <= 3; i++ {

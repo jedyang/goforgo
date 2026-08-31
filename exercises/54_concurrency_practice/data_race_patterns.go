@@ -1,4 +1,7 @@
-// data_race_patterns.go
+//go:build ignore
+// +build ignore
+
+// data_race_patterns.go - SOLUTION
 // Learn to identify and fix common data race patterns in Go
 //
 // Mistakes #68-70 from "100 Go Mistakes":
@@ -26,47 +29,44 @@ func (u *User) String() string {
 	return fmt.Sprintf("%s (age %d)", u.Name, u.Age)
 }
 
-// updateUser modifies the user's fields.
+// FIX: updateUser holds the mutex while modifying fields
 func updateUser(u *User, name string, age int) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
 	u.Name = name
 	u.Age = age
 }
 
-// readUser formats the user as a string.
-//
-// BUG: This calls u.String() which reads Name and Age without holding the lock.
-// If another goroutine is calling updateUser concurrently, this is a data race.
-//
-// TODO: Lock the mutex before reading user fields. Both readUser and updateUser
-// need to coordinate via the mutex.
+// FIX: readUser holds the mutex while reading fields
 func readUser(u *User) string {
+	u.mu.Lock()
+	defer u.mu.Unlock()
 	return u.String()
 }
 
 // === Part 2: Append Race (Mistake #69) ===
 
-// collectResults has multiple goroutines appending to a shared slice.
-//
-// BUG: Concurrent append to the same slice is a data race. Slice headers
-// (pointer, length, capacity) can be corrupted by concurrent writes.
-//
-// TODO: Instead of appending to a shared slice, have each goroutine send
-// its result through a channel. Collect results from the channel after
-// all goroutines finish.
+// FIX: Use a channel to collect results instead of concurrent append
 func collectResults(n int) []string {
-	results := make([]string, 0, n)
+	ch := make(chan string, n)
 
 	var wg sync.WaitGroup
 	for i := 0; i < n; i++ {
 		wg.Add(1)
 		go func(id int) {
 			defer wg.Done()
-			// BUG: Concurrent append to shared slice - data race!
-			results = append(results, fmt.Sprintf("result-%d", id))
+			// FIX: Send through channel instead of appending to shared slice
+			ch <- fmt.Sprintf("result-%d", id)
 		}(i)
 	}
 
 	wg.Wait()
+	close(ch)
+
+	results := make([]string, 0, n)
+	for r := range ch {
+		results = append(results, r)
+	}
 	sort.Strings(results)
 	return results
 }
@@ -92,14 +92,8 @@ func (c *Counter) Value() int {
 	return c.value
 }
 
-// incrementMany runs n goroutines that each increment the counter.
-//
-// BUG: The counter is passed by VALUE, which copies the mutex.
-// A copied mutex doesn't protect the original - each copy has its own
-// independent lock state.
-//
-// TODO: Pass the counter by pointer (*Counter) instead of by value.
-func incrementMany(c Counter, n int) {
+// FIX: Accept *Counter (pointer) so the mutex is not copied
+func incrementMany(c *Counter, n int) {
 	var wg sync.WaitGroup
 	for i := 0; i < n; i++ {
 		wg.Add(1)
@@ -167,7 +161,7 @@ func main() {
 	fmt.Println()
 	fmt.Println("=== Mutex Misuse (Mistake #70) ===")
 
-	counter := Counter{}
+	counter := &Counter{} // FIX: Use pointer
 	incrementMany(counter, 100)
 
 	fmt.Printf("counter value: %d (expected 100)\n", counter.Value())

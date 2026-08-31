@@ -1,4 +1,7 @@
-// http_server_basic.go
+//go:build ignore
+// +build ignore
+
+// http_server_basic.go - SOLUTION
 // Learn basic HTTP server implementation
 
 package main
@@ -9,30 +12,31 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 )
 
 func main() {
 	fmt.Println("=== Basic HTTP Server ===")
-	
-	// TODO: Create HTTP server with routes
+
+	// Create HTTP server with routes
 	mux := http.NewServeMux()
-	
-	// TODO: Add route handlers
-	mux.HandleFunc("/", /* create home handler */)
-	mux.HandleFunc("/hello", /* create hello handler */)
-	mux.HandleFunc("/api/time", /* create time API handler */)
-	mux.HandleFunc("/api/echo", /* create echo handler */)
-	mux.HandleFunc("/static/", /* create static file handler */)
-	
-	// TODO: Create server with configuration
+
+	// Add route handlers
+	mux.HandleFunc("/", homeHandler)
+	mux.HandleFunc("/hello", helloHandler)
+	mux.HandleFunc("/api/time", timeHandler)
+	mux.HandleFunc("/api/echo", echoHandler)
+	mux.HandleFunc("/static/", staticHandler)
+
+	// Create server with configuration
 	server := &http.Server{
 		Addr:         ":8080",
 		Handler:      mux,
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
 	}
-	
+
 	fmt.Println("Starting server on :8080")
 	fmt.Println("Routes available:")
 	fmt.Println("  GET  /")
@@ -40,14 +44,16 @@ func main() {
 	fmt.Println("  GET  /api/time")
 	fmt.Println("  POST /api/echo")
 	fmt.Println("  GET  /static/...")
-	
-	// TODO: Start server
+
+	// Start server
 	log.Fatal(server.ListenAndServe())
 }
 
-// TODO: Home page handler
+// Home page handler
 func homeHandler(w http.ResponseWriter, r *http.Request) {
 	// Set content type
+	w.Header().Set("Content-Type", "text/html")
+
 	// Write HTML response
 	html := `<!DOCTYPE html>
 <html>
@@ -61,42 +67,42 @@ func homeHandler(w http.ResponseWriter, r *http.Request) {
 	</ul>
 </body>
 </html>`
-	/* write HTML response */
+	w.Write([]byte(html))
 }
 
-// TODO: Hello handler with query parameters
+// Hello handler with query parameters
 func helloHandler(w http.ResponseWriter, r *http.Request) {
 	// Get query parameter "name"
-	name := /* get "name" query parameter */
+	name := r.URL.Query().Get("name")
 	if name == "" {
 		name = "World"
 	}
-	
+
 	// Get query parameter "count"
-	countStr := /* get "count" query parameter */
+	countStr := r.URL.Query().Get("count")
 	count := 1
 	if countStr != "" {
 		if c, err := strconv.Atoi(countStr); err == nil {
 			count = c
 		}
 	}
-	
+
 	// Set content type and write response
-	/* set content type to text/plain */
-	
+	w.Header().Set("Content-Type", "text/plain")
+
 	for i := 0; i < count; i++ {
-		/* write greeting message */
+		fmt.Fprintf(w, "Hello, %s! (greeting %d)\n", name, i+1)
 	}
 }
 
-// TODO: Time API handler (JSON response)
+// Time API handler (JSON response)
 func timeHandler(w http.ResponseWriter, r *http.Request) {
 	// Only allow GET requests
-	if /* check if method is not GET */ {
-		/* write method not allowed status */
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	
+
 	// Create response data
 	response := map[string]interface{}{
 		"timestamp": time.Now().Unix(),
@@ -104,66 +110,66 @@ func timeHandler(w http.ResponseWriter, r *http.Request) {
 		"timezone":  "UTC",
 		"format":    "RFC3339",
 	}
-	
+
 	// Set JSON content type
-	/* set content type to application/json */
-	
+	w.Header().Set("Content-Type", "application/json")
+
 	// Encode and send JSON response
-	/* encode response as JSON and write to response */
+	json.NewEncoder(w).Encode(response)
 }
 
-// TODO: Echo handler (accepts POST data)
+// Echo handler (accepts POST data)
 func echoHandler(w http.ResponseWriter, r *http.Request) {
 	// Only allow POST requests
-	if /* check if method is not POST */ {
-		/* write method not allowed status */
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	
+
 	// Parse form data
-	/* parse form data */
-	
+	r.ParseForm()
+
 	// Create echo response
 	response := map[string]interface{}{
-		"method":  r.Method,
-		"url":     r.URL.String(),
-		"headers": r.Header,
-		"form":    r.Form,
+		"method":    r.Method,
+		"url":       r.URL.String(),
+		"headers":   r.Header,
+		"form":      r.Form,
 		"echo_time": time.Now().Format(time.RFC3339),
 	}
-	
+
 	// Set JSON content type and send response
-	/* set content type to application/json */
-	/* encode and send JSON response */
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
 }
 
-// TODO: Static file handler
+// Static file handler
 func staticHandler(w http.ResponseWriter, r *http.Request) {
 	// Extract file path from URL
 	// In a real application, you'd serve actual files
 	// For this example, we'll return mock content
-	
-	filePath := /* extract path after /static/ */
-	
+
+	filePath := strings.TrimPrefix(r.URL.Path, "/static/")
+
 	// Mock file content based on extension
 	var content string
 	var contentType string
-	
-	if /* check if path ends with .css */ {
+
+	if strings.HasSuffix(filePath, ".css") {
 		contentType = "text/css"
 		content = "body { font-family: Arial, sans-serif; }"
-	} else if /* check if path ends with .js */ {
+	} else if strings.HasSuffix(filePath, ".js") {
 		contentType = "application/javascript"
 		content = "console.log('Mock JavaScript file');"
-	} else if /* check if path ends with .txt */ {
+	} else if strings.HasSuffix(filePath, ".txt") {
 		contentType = "text/plain"
 		content = "This is a mock text file."
 	} else {
-		/* write not found status */
+		http.NotFound(w, r)
 		return
 	}
-	
+
 	// Set content type and write mock content
-	/* set content type */
-	/* write content */
+	w.Header().Set("Content-Type", contentType)
+	w.Write([]byte(content))
 }

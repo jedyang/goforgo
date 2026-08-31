@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 )
 
 func main() {
@@ -38,55 +39,55 @@ func main() {
 	
 	fmt.Println("=== Email Extraction and Validation ===")
 	
-	// TODO: Create regex for email validation
-	emailRegex := /* compile regex for email validation */
-	if err := /* check for compile error */; err != nil {
+	// Create regex for email validation
+	emailRegex, err := regexp.Compile(`[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}`)
+	if err != nil {
 		fmt.Printf("Email regex compile error: %v\n", err)
 		return
 	}
 	
-	// TODO: Find all emails
-	emails := /* find all emails in sampleText */
+	// Find all emails
+	emails := emailRegex.FindAllString(sampleText, -1)
 	fmt.Printf("Found %d emails:\n", len(emails))
 	for i, email := range emails {
 		fmt.Printf("  %d. %s\n", i+1, email)
 		
-		// TODO: Validate each email
-		isValid := /* validate email using regex */
+		// Validate each email
+		isValid := emailRegex.MatchString(email)
 		fmt.Printf("      Valid: %t\n", isValid)
 	}
 	
 	fmt.Println("\n=== Phone Number Processing ===")
 	
-	// TODO: Create regex for various phone number formats
-	phoneRegex := /* compile regex for phone numbers */
-	if err := /* check for compile error */; err != nil {
+	// Create regex for various phone number formats
+	phoneRegex, err := regexp.Compile(`(\+?1[-.\s]?)?\(?([0-9]{3})\)?[-.\s]?([0-9]{3})[-.\s]?([0-9]{4})`)
+	if err != nil {
 		fmt.Printf("Phone regex compile error: %v\n", err)
 		return
 	}
 	
-	// TODO: Find and normalize phone numbers
-	phoneMatches := /* find all phone number matches with subgroups */
+	// Find and normalize phone numbers
+	phoneMatches := phoneRegex.FindAllStringSubmatch(sampleText, -1)
 	fmt.Printf("Found %d phone numbers:\n", len(phoneMatches))
 	for i, match := range phoneMatches {
 		fullMatch := match[0]
 		fmt.Printf("  %d. Original: %s\n", i+1, fullMatch)
 		
-		// TODO: Extract and normalize phone number
+		// Extract and normalize phone number
 		normalized := normalizePhoneNumber(fullMatch)
 		fmt.Printf("      Normalized: %s\n", normalized)
 	}
 	
 	fmt.Println("\n=== Log Entry Parsing ===")
 	
-	// TODO: Create regex for log entry parsing with named groups
-	logRegex := /* compile regex with named groups for timestamp, level, message */
-	if err := /* check for compile error */; err != nil {
+	// Create regex for log entry parsing with named groups
+	logRegex, err := regexp.Compile(`(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) (?P<level>\w+): (?P<message>.+)`)
+	if err != nil {
 		fmt.Printf("Log regex compile error: %v\n", err)
 		return
 	}
 	
-	// TODO: Parse log entries
+	// Parse log entries
 	logLines := strings.Split(sampleText, "\n")
 	fmt.Println("Parsed log entries:")
 	for _, line := range logLines {
@@ -95,14 +96,14 @@ func main() {
 			continue
 		}
 		
-		// TODO: Check if line matches log format
-		if /* check if line matches log regex */ {
-			// TODO: Extract named groups
-			matches := /* find submatches for line */
+		// Check if line matches log format
+		if logRegex.MatchString(line) {
+			// Extract named groups
+			matches := logRegex.FindStringSubmatch(line)
 			if len(matches) > 0 {
-				// TODO: Create map of named groups
+				// Create map of named groups
 				result := make(map[string]string)
-				names := /* get submatch names */
+				names := logRegex.SubexpNames()
 				for i, name := range names {
 					if i != 0 && name != "" {
 						result[name] = matches[i]
@@ -117,21 +118,21 @@ func main() {
 	
 	fmt.Println("\n=== URL Analysis ===")
 	
-	// TODO: Create comprehensive URL regex
-	urlRegex := /* compile regex for URL parsing */
-	if err := /* check for compile error */; err != nil {
+	// Create comprehensive URL regex
+	urlRegex, err := regexp.Compile(`(https?|ftp)://([^/\s]+)(/[^\s]*)?`)
+	if err != nil {
 		fmt.Printf("URL regex compile error: %v\n", err)
 		return
 	}
 	
-	// TODO: Find and analyze URLs
-	urls := /* find all URLs */
+	// Find and analyze URLs
+	urls := urlRegex.FindAllString(sampleText, -1)
 	fmt.Printf("Found %d URLs:\n", len(urls))
 	for i, url := range urls {
 		fmt.Printf("  %d. %s\n", i+1, url)
 		
-		// TODO: Parse URL components
-		matches := /* get submatch for url */
+		// Parse URL components
+		matches := urlRegex.FindStringSubmatch(url)
 		if len(matches) >= 4 {
 			protocol := matches[1]
 			domain := matches[2]
@@ -143,27 +144,27 @@ func main() {
 	
 	fmt.Println("\n=== Code Pattern Matching ===")
 	
-	// TODO: Find function definitions
-	funcRegex := /* compile regex for function definitions */
-	if err := /* check for compile error */; err != nil {
+	// Find function definitions
+	funcRegex, err := regexp.Compile(`func\s+\w+\s*\([^)]*\)\s*\{[^}]*\}`)
+	if err != nil {
 		fmt.Printf("Function regex compile error: %v\n", err)
 		return
 	}
 	
-	functions := /* find all function matches */
+	functions := funcRegex.FindAllString(sampleText, -1)
 	fmt.Printf("Found %d function definitions:\n", len(functions))
 	for i, fn := range functions {
 		fmt.Printf("  %d. %s\n", i+1, fn)
 	}
 	
-	// TODO: Find variable declarations
-	varRegex := /* compile regex for variable declarations */
-	if err := /* check for compile error */; err != nil {
+	// Find variable declarations
+	varRegex, err := regexp.Compile(`var\s+\w+\s*=\s*[^;\n]+`)
+	if err != nil {
 		fmt.Printf("Variable regex compile error: %v\n", err)
 		return
 	}
 	
-	variables := /* find all variable matches */
+	variables := varRegex.FindAllString(sampleText, -1)
 	fmt.Printf("Found %d variable declarations:\n", len(variables))
 	for i, v := range variables {
 		fmt.Printf("  %d. %s\n", i+1, v)
@@ -171,71 +172,71 @@ func main() {
 	
 	fmt.Println("\n=== Text Replacement and Cleaning ===")
 	
-	// TODO: Redact sensitive information
+	// Redact sensitive information
 	redactedText := sampleText
 	
-	// TODO: Replace emails with [EMAIL]
-	redactedText = /* replace emails with [EMAIL] */
+	// Replace emails with [EMAIL]
+	redactedText = emailRegex.ReplaceAllString(redactedText, "[EMAIL]")
 	
-	// TODO: Replace phone numbers with [PHONE]
-	redactedText = /* replace phone numbers with [PHONE] */
+	// Replace phone numbers with [PHONE]
+	redactedText = phoneRegex.ReplaceAllString(redactedText, "[PHONE]")
 	
-	// TODO: Replace URLs with [URL]
-	redactedText = /* replace URLs with [URL] */
+	// Replace URLs with [URL]
+	redactedText = urlRegex.ReplaceAllString(redactedText, "[URL]")
 	
 	fmt.Println("Redacted text:")
 	fmt.Println(redactedText)
 	
 	fmt.Println("\n=== Advanced Pattern Matching ===")
 	
-	// TODO: Find words that start with capital letter and are followed by punctuation
-	capitalWordRegex := /* compile regex for capitalized words before punctuation */
-	if err := /* check for compile error */; err != nil {
+	// Find words that start with capital letter and are followed by punctuation
+	capitalWordRegex, err := regexp.Compile(`\b[A-Z][a-z]*\b(?=[.,:;!?])`)
+	if err != nil {
 		fmt.Printf("Capital word regex compile error: %v\n", err)
 		return
 	}
 	
-	capitalWords := /* find all matches */
+	capitalWords := capitalWordRegex.FindAllString(sampleText, -1)
 	fmt.Printf("Capitalized words before punctuation: %v\n", capitalWords)
 	
-	// TODO: Find repeated words
-	repeatedWordRegex := /* compile regex for repeated words */
-	if err := /* check for compile error */; err != nil {
+	// Find repeated words
+	repeatedWordRegex, err := regexp.Compile(`\b(\w+)\s+\1\b`)
+	if err != nil {
 		fmt.Printf("Repeated word regex compile error: %v\n", err)
 		return
 	}
 	
 	testText := "This is is a test test with with repeated repeated words words."
-	repeatedWords := /* find repeated words in testText */
+	repeatedWords := repeatedWordRegex.FindAllString(testText, -1)
 	fmt.Printf("Repeated words in test text: %v\n", repeatedWords)
 	
-	// TODO: Extract hashtags and mentions (like Twitter)
+	// Extract hashtags and mentions (like Twitter)
 	socialText := "Check out this #golang tutorial! Thanks @john_doe for the help. #programming #learning"
-	hashtagRegex := /* compile regex for hashtags */
-	mentionRegex := /* compile regex for mentions */
+	hashtagRegex, _ := regexp.Compile(`#\w+`)
+	mentionRegex, _ := regexp.Compile(`@\w+`)
 	
-	hashtags := /* find hashtags */
-	mentions := /* find mentions */
+	hashtags := hashtagRegex.FindAllString(socialText, -1)
+	mentions := mentionRegex.FindAllString(socialText, -1)
 	
 	fmt.Printf("Hashtags: %v\n", hashtags)
 	fmt.Printf("Mentions: %v\n", mentions)
 	
 	fmt.Println("\n=== Performance Testing ===")
 	
-	// TODO: Test regex performance with large text
+	// Test regex performance with large text
 	largeText := strings.Repeat(sampleText, 1000)
 	
 	// Compiled regex (better performance)
-	start := /* get current time */
+	start := time.Now()
 	matches := emailRegex.FindAllString(largeText, -1)
-	elapsed := /* calculate elapsed time since start */
+	elapsed := time.Since(start)
 	
 	fmt.Printf("Compiled regex found %d matches in %v\n", len(matches), elapsed)
 	
-	// TODO: Compare with string operations
-	start = /* get current time */
+	// Compare with string operations
+	start = time.Now()
 	count := strings.Count(largeText, "@")
-	elapsed = /* calculate elapsed time since start */
+	elapsed = time.Since(start)
 	
 	fmt.Printf("String count found %d '@' characters in %v\n", count, elapsed)
 	
@@ -259,13 +260,13 @@ func main() {
 	}
 }
 
-// TODO: Implement phone number normalization
+// Implement phone number normalization
 func normalizePhoneNumber(phone string) string {
-	// TODO: Remove all non-digit characters except +
-	digitRegex := /* compile regex to match non-digits except + */
-	normalized := /* replace all non-digits except + with empty string */
+	// Remove all non-digit characters except +
+	digitRegex, _ := regexp.Compile(`[^\d+]`)
+	normalized := digitRegex.ReplaceAllString(phone, "")
 	
-	// TODO: Format as standard US number if 10 digits
+	// Format as standard US number if 10 digits
 	if len(normalized) == 10 {
 		return fmt.Sprintf("(%s) %s-%s", normalized[:3], normalized[3:6], normalized[6:])
 	} else if len(normalized) == 11 && strings.HasPrefix(normalized, "1") {
@@ -275,23 +276,23 @@ func normalizePhoneNumber(phone string) string {
 	return normalized
 }
 
-// TODO: Implement email validation function
+// Implement email validation function
 func isValidEmail(email string) bool {
-	// TODO: Create and use email validation regex
-	emailRegex := /* compile email validation regex */
-	return /* check if email matches */
+	// Create and use email validation regex
+	emailRegex, _ := regexp.Compile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`)
+	return emailRegex.MatchString(email)
 }
 
-// TODO: Implement phone validation function
+// Implement phone validation function
 func isValidPhone(phone string) bool {
-	// TODO: Create and use phone validation regex
-	phoneRegex := /* compile phone validation regex */
-	return /* check if phone matches */
+	// Create and use phone validation regex
+	phoneRegex, _ := regexp.Compile(`^(\+?1[-.\s]?)?\(?([0-9]{3})\)?[-.\s]?([0-9]{3})[-.\s]?([0-9]{4})$`)
+	return phoneRegex.MatchString(phone)
 }
 
-// TODO: Implement URL validation function
+// Implement URL validation function
 func isValidURL(url string) bool {
-	// TODO: Create and use URL validation regex
-	urlRegex := /* compile URL validation regex */
-	return /* check if URL matches */
+	// Create and use URL validation regex
+	urlRegex, _ := regexp.Compile(`^(https?|ftp)://[^\s/$.?#].[^\s]*$`)
+	return urlRegex.MatchString(url)
 }

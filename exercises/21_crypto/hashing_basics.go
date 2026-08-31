@@ -1,4 +1,7 @@
-// hashing_basics.go
+//go:build ignore
+// +build ignore
+
+// hashing_basics.go - SOLUTION
 // Learn cryptographic hashing with Go's crypto package
 
 package main
@@ -17,36 +20,35 @@ func main() {
 	
 	data := "Hello, Go Cryptography!"
 	
-	// TODO: Create MD5 hash
+	// Create MD5 hash
 	md5Hash := md5.New()
-	// Write data to hash
-	// Get the final hash sum
-	fmt.Printf("MD5: %x\n", /* get hash result */)
+	io.WriteString(md5Hash, data)
+	fmt.Printf("MD5: %x\n", md5Hash.Sum(nil))
 	
-	// TODO: Create SHA1 hash
-	sha1Hash := /* create SHA1 hasher */
-	// Write data and get result
-	fmt.Printf("SHA1: %x\n", /* get hash result */)
+	// Create SHA1 hash
+	sha1Hash := sha1.New()
+	io.WriteString(sha1Hash, data)
+	fmt.Printf("SHA1: %x\n", sha1Hash.Sum(nil))
 	
-	// TODO: Create SHA256 hash
-	sha256Hash := /* create SHA256 hasher */
-	// Write data and get result
-	fmt.Printf("SHA256: %x\n", /* get hash result */)
+	// Create SHA256 hash
+	sha256Hash := sha256.New()
+	io.WriteString(sha256Hash, data)
+	fmt.Printf("SHA256: %x\n", sha256Hash.Sum(nil))
 	
-	// TODO: Create SHA512 hash
-	sha512Hash := /* create SHA512 hasher */
-	// Write data and get result
-	fmt.Printf("SHA512: %x\n", /* get hash result */)
+	// Create SHA512 hash
+	sha512Hash := sha512.New()
+	io.WriteString(sha512Hash, data)
+	fmt.Printf("SHA512: %x\n", sha512Hash.Sum(nil))
 	
 	fmt.Println("\n=== Convenient Hash Functions ===")
 	
-	// TODO: Use convenience functions
+	// Use convenience functions
 	dataBytes := []byte(data)
 	
-	md5Sum := /* use md5.Sum() function */
-	sha1Sum := /* use sha1.Sum() function */
-	sha256Sum := /* use sha256.Sum256() function */
-	sha512Sum := /* use sha512.Sum512() function */
+	md5Sum := md5.Sum(dataBytes)
+	sha1Sum := sha1.Sum(dataBytes)
+	sha256Sum := sha256.Sum256(dataBytes)
+	sha512Sum := sha512.Sum512(dataBytes)
 	
 	fmt.Printf("MD5 (direct): %x\n", md5Sum)
 	fmt.Printf("SHA1 (direct): %x\n", sha1Sum)
@@ -61,14 +63,13 @@ func main() {
 	fmt.Println("--------\t\t-----------")
 	
 	for _, pwd := range passwords {
-		// TODO: Hash each password with SHA256
-		hash := /* hash the password */
+		hash := sha256.Sum256([]byte(pwd))
 		fmt.Printf("%-15s\t%x\n", pwd, hash)
 	}
 	
 	fmt.Println("\n=== File-like Hashing ===")
 	
-	// TODO: Hash large data incrementally
+	// Hash large data incrementally
 	hasher := sha256.New()
 	
 	// Simulate reading data in chunks
@@ -79,19 +80,18 @@ func main() {
 	}
 	
 	for i, chunk := range chunks {
-		// Write each chunk to hasher
-		// Print intermediate state info
+		hasher.Write([]byte(chunk))
 		fmt.Printf("Added chunk %d (size: %d bytes)\n", i+1, len(chunk))
 	}
 	
-	finalHash := /* get final hash */
+	finalHash := hasher.Sum(nil)
 	fmt.Printf("Final hash: %x\n", finalHash)
 	
 	fmt.Println("\n=== Hash Verification ===")
 	
-	// TODO: Verify data integrity
+	// Verify data integrity
 	originalData := "Important data that must not be tampered with"
-	originalHash := /* create hash of original data */
+	originalHash := sha256.Sum256([]byte(originalData))
 	
 	// Simulate data that might be corrupted
 	testData := []string{
@@ -105,9 +105,8 @@ func main() {
 	fmt.Println("\nVerification results:")
 	
 	for i, test := range testData {
-		// TODO: Hash test data and compare
-		testHash := /* hash test data */
-		isValid := /* compare hashes */
+		testHash := sha256.Sum256([]byte(test))
+		isValid := testHash == originalHash
 		
 		status := "✓ VALID"
 		if !isValid {

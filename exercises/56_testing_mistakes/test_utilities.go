@@ -1,8 +1,10 @@
 // test_utilities.go
-// Mistakes #88, #90, #91: httptest, test helpers, and t.Cleanup
+// Solution for Mistakes #88, #90, #91
 //
-// This file contains HTTP handlers and utility functions.
-// Your task is to fix the tests in test_utilities_test.go.
+// The source code is the same - the fixes are in the test file.
+
+//go:build ignore
+// +build ignore
 
 package main
 

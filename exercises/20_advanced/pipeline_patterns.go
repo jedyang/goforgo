@@ -1,4 +1,7 @@
-// pipeline_patterns.go
+//go:build ignore
+// +build ignore
+
+// pipeline_patterns.go - SOLUTION
 // Learn advanced concurrency patterns: pipelines, fan-in, fan-out
 
 package main
@@ -11,7 +14,7 @@ import (
 	"time"
 )
 
-// TODO: Basic pipeline stages
+// Basic pipeline stages
 
 // Generator stage - produces values
 func generator(ctx context.Context, nums ...int) <-chan int {
@@ -53,7 +56,7 @@ func square(ctx context.Context, in <-chan int) <-chan int {
 	return out
 }
 
-// TODO: Fan-out pattern - distribute work to multiple workers
+// Fan-out pattern - distribute work to multiple workers
 func fanOut(ctx context.Context, in <-chan int, workers int) []<-chan int {
 	channels := make([]<-chan int, workers)
 	
@@ -88,7 +91,7 @@ func fanOut(ctx context.Context, in <-chan int, workers int) []<-chan int {
 	return channels
 }
 
-// TODO: Fan-in pattern - combine multiple channels into one
+// Fan-in pattern - combine multiple channels into one
 func fanIn(ctx context.Context, channels ...<-chan int) <-chan int {
 	out := make(chan int)
 	var wg sync.WaitGroup
@@ -125,7 +128,7 @@ func fanIn(ctx context.Context, channels ...<-chan int) <-chan int {
 	return out
 }
 
-// TODO: Pipeline with processing stages
+// Pipeline with processing stages
 type ProcessingPipeline struct {
 	input   chan int
 	output  chan int
@@ -145,7 +148,7 @@ func NewProcessingPipeline() *ProcessingPipeline {
 }
 
 func (p *ProcessingPipeline) Start() {
-	// TODO: Create processing stages
+	// Create processing stages
 	
 	// Stage 1: Multiply by 2
 	stage1 := make(chan int, 10)
@@ -248,7 +251,7 @@ func main() {
 	
 	fmt.Println("=== Basic Pipeline ===")
 	
-	// TODO: Create basic pipeline
+	// Create basic pipeline
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	
@@ -263,9 +266,9 @@ func main() {
 	}
 	fmt.Println()
 	
-	fmt.Println("\\n=== Fan-Out/Fan-In Pattern ===")
+	fmt.Println("\n=== Fan-Out/Fan-In Pattern ===")
 	
-	// TODO: Create fan-out/fan-in pipeline
+	// Create fan-out/fan-in pipeline
 	ctx2, cancel2 := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel2()
 	
@@ -285,11 +288,11 @@ func main() {
 		allResults = append(allResults, result)
 	}
 	
-	fmt.Printf("Received %d results: %v\\n", len(allResults), allResults)
+	fmt.Printf("Received %d results: %v\n", len(allResults), allResults)
 	
-	fmt.Println("\\n=== Processing Pipeline ===")
+	fmt.Println("\n=== Processing Pipeline ===")
 	
-	// TODO: Test processing pipeline
+	// Test processing pipeline
 	pipeline := NewProcessingPipeline()
 	pipeline.Start()
 	
@@ -298,10 +301,10 @@ func main() {
 		for i := 1; i <= 5; i++ {
 			err := pipeline.Send(i)
 			if err != nil {
-				fmt.Printf("Failed to send %d: %v\\n", i, err)
+				fmt.Printf("Failed to send %d: %v\n", i, err)
 				break
 			}
-			fmt.Printf("Sent: %d\\n", i)
+			fmt.Printf("Sent: %d\n", i)
 			time.Sleep(100 * time.Millisecond)
 		}
 		pipeline.Close()
@@ -314,8 +317,8 @@ func main() {
 		if !ok {
 			break
 		}
-		fmt.Printf("Received: %d\\n", result)
+		fmt.Printf("Received: %d\n", result)
 	}
 	
-	fmt.Println("\\nPipeline patterns completed")
+	fmt.Println("\nPipeline patterns completed")
 }

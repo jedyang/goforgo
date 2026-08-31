@@ -1,4 +1,4 @@
-// regexp_advanced.go
+// regexp_advanced.go - SOLUTION
 // Learn advanced regular expression patterns, named groups, and replacements
 
 package main
@@ -14,8 +14,8 @@ func main() {
 	
 	fmt.Println("\n=== Named Capture Groups ===")
 	
-	// TODO: Create regex pattern with named groups for parsing dates
-	datePattern := /* compile regex with named groups for YYYY-MM-DD format */
+	// Create regex pattern with named groups for parsing dates
+	datePattern := regexp.MustCompile(`^(?P<year>\d{4})-(?P<month>\d{2})-(?P<day>\d{2})$`)
 	testDates := []string{
 		"2023-12-25",
 		"2024-01-01", 
@@ -25,10 +25,11 @@ func main() {
 	
 	fmt.Println("Parsing dates with named groups:")
 	for _, date := range testDates {
-		// TODO: Find submatches and extract named groups
-		if matches := /* find submatches */; matches != nil {
-			// TODO: Extract year, month, day using SubexpNames
-			/* extract and display year, month, day */
+		if matches := datePattern.FindStringSubmatch(date); matches != nil {
+			names := datePattern.SubexpNames()
+			for i, match := range matches[1:] { // Skip full match
+				fmt.Printf("  %s: %s = %s\n", date, names[i+1], match)
+			}
 		} else {
 			fmt.Printf("  %s: Invalid date format\n", date)
 		}
@@ -36,8 +37,8 @@ func main() {
 	
 	fmt.Println("\n=== Email Validation and Parsing ===")
 	
-	// TODO: Create regex for email validation with named groups
-	emailPattern := /* compile regex with named groups for email parts */
+	// Create regex for email validation with named groups
+	emailPattern := regexp.MustCompile(`^(?P<username>[a-zA-Z0-9._%+-]+)@(?P<domain>[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})$`)
 	testEmails := []string{
 		"user@example.com",
 		"first.last+tag@subdomain.example.co.uk",
@@ -48,10 +49,12 @@ func main() {
 	
 	fmt.Println("Validating and parsing emails:")
 	for _, email := range testEmails {
-		// TODO: Validate email and extract parts
-		if matches := /* find submatches */; matches != nil {
-			// TODO: Extract username and domain parts
-			/* extract and display email parts */
+		if matches := emailPattern.FindStringSubmatch(email); matches != nil {
+			names := emailPattern.SubexpNames()
+			fmt.Printf("  %s: Valid\n", email)
+			for i, match := range matches[1:] {
+				fmt.Printf("    %s = %s\n", names[i+1], match)
+			}
 		} else {
 			fmt.Printf("  %s: Invalid email format\n", email)
 		}
@@ -59,8 +62,8 @@ func main() {
 	
 	fmt.Println("\n=== URL Parsing with Named Groups ===")
 	
-	// TODO: Create regex for URL parsing
-	urlPattern := /* compile regex with named groups for URL components */
+	// Create regex for URL parsing
+	urlPattern := regexp.MustCompile(`^(?P<protocol>https?|ftp)://(?P<host>[^:/?#]+)(?::(?P<port>\d+))?(?P<path>/[^?#]*)?(?:\?(?P<query>[^#]*))?(?:#(?P<fragment>.*))?$`)
 	testURLs := []string{
 		"https://www.example.com:8080/path/to/resource?param=value#section",
 		"http://localhost:3000/api/users",
@@ -71,10 +74,14 @@ func main() {
 	
 	fmt.Println("Parsing URLs:")
 	for _, url := range testURLs {
-		// TODO: Parse URL components
-		if matches := /* find submatches */; matches != nil {
-			// TODO: Extract protocol, host, port, path, query, fragment
-			/* extract and display URL components */
+		if matches := urlPattern.FindStringSubmatch(url); matches != nil {
+			names := urlPattern.SubexpNames()
+			fmt.Printf("  %s:\n", url)
+			for i, match := range matches[1:] {
+				if match != "" {
+					fmt.Printf("    %s = %s\n", names[i+1], match)
+				}
+			}
 		} else {
 			fmt.Printf("  %s: Invalid URL format\n", url)
 		}
@@ -82,8 +89,8 @@ func main() {
 	
 	fmt.Println("\n=== Advanced Replacements ===")
 	
-	// TODO: Phone number formatting
-	phonePattern := /* compile regex for phone number matching */
+	// Phone number formatting
+	phonePattern := regexp.MustCompile(`\(?(\d{3})\)?[-.\s]*(\d{3})[-.\s]*(\d{4})`)
 	phoneNumbers := []string{
 		"1234567890",
 		"123-456-7890", 
@@ -94,8 +101,7 @@ func main() {
 	
 	fmt.Println("Formatting phone numbers:")
 	for _, phone := range phoneNumbers {
-		// TODO: Replace with standardized format (XXX) XXX-XXXX
-		formatted := /* format phone number using ReplaceAllString */
+		formatted := phonePattern.ReplaceAllString(phone, "($1) $2-$3")
 		fmt.Printf("  %s → %s\n", phone, formatted)
 	}
 	
@@ -105,10 +111,23 @@ func main() {
 The dog was very lazy, but the fox was quick and brown.
 Another fox appeared, and both foxes ran quickly.`
 	
-	// TODO: Replace words with replacements using capture groups
-	// Replace "fox" with "FOX" and "dog" with "DOG" (case insensitive)
-	animalPattern := /* compile case insensitive regex for animals */
-	processedText := /* replace using custom function */
+	// Replace words with replacements using capture groups
+	animalPattern := regexp.MustCompile(`(?i)\b(fox|dog)(es)?\b`)
+	processedText := animalPattern.ReplaceAllStringFunc(text, func(match string) string {
+		lower := strings.ToLower(match)
+		if strings.Contains(lower, "fox") {
+			if strings.HasSuffix(lower, "es") {
+				return "FOXES"
+			}
+			return "FOX"
+		} else if strings.Contains(lower, "dog") {
+			if strings.HasSuffix(lower, "s") {
+				return "DOGS"
+			}
+			return "DOG"
+		}
+		return strings.ToUpper(match)
+	})
 	
 	fmt.Println("Original text:")
 	fmt.Println(text)
@@ -125,15 +144,17 @@ Another fox appeared, and both foxes ran quickly.`
 		"Invalid log entry without proper format",
 	}
 	
-	// TODO: Create regex for parsing log entries
-	logPattern := /* compile regex with named groups for log parsing */
+	// Create regex for parsing log entries
+	logPattern := regexp.MustCompile(`^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) \[(?P<level>\w+)\] (?P<message>.+)$`)
 	
 	fmt.Println("Parsing log entries:")
 	for _, entry := range logEntries {
-		// TODO: Parse log entry and extract components
-		if matches := /* find submatches */; matches != nil {
-			// TODO: Extract timestamp, level, message
-			/* extract and display log components */
+		if matches := logPattern.FindStringSubmatch(entry); matches != nil {
+			names := logPattern.SubexpNames()
+			fmt.Printf("  Log entry parsed:\n")
+			for i, match := range matches[1:] {
+				fmt.Printf("    %s: %s\n", names[i+1], match)
+			}
 		} else {
 			fmt.Printf("  Invalid log format: %s\n", entry)
 		}
@@ -148,40 +169,47 @@ Another fox appeared, and both foxes ran quickly.`
 		<img src="logo.png" alt="Go Logo" width="100" height="50">
 	</div>`
 	
-	// TODO: Extract different types of HTML tags
-	tagPattern := /* compile regex for HTML tags with attributes */
-	linkPattern := /* compile regex for extracting links */
-	imgPattern := /* compile regex for extracting image information */
+	// Extract different types of HTML tags
+	tagPattern := regexp.MustCompile(`<[^>]+>`)
+	linkPattern := regexp.MustCompile(`<a[^>]+href="([^"]+)"[^>]*>([^<]*)</a>`)
+	imgPattern := regexp.MustCompile(`<img[^>]+src="([^"]+)"[^>]*(?:alt="([^"]*)")?[^>]*(?:width="(\d+)")?[^>]*(?:height="(\d+)")?[^>]*>`)
 	
 	fmt.Println("Extracting HTML elements:")
 	
-	// TODO: Find all HTML tags
-	tags := /* find all tags */
+	// Find all HTML tags
+	tags := tagPattern.FindAllString(htmlContent, -1)
 	fmt.Printf("All tags found: %d\n", len(tags))
 	for _, tag := range tags {
 		fmt.Printf("  %s\n", tag)
 	}
 	
-	// TODO: Extract links
-	links := /* find all links */
+	// Extract links
+	links := linkPattern.FindAllStringSubmatch(htmlContent, -1)
 	fmt.Println("\nLinks found:")
 	for _, link := range links {
-		/* extract href and display */
+		fmt.Printf("  URL: %s, Text: %s\n", link[1], link[2])
 	}
 	
-	// TODO: Extract images
-	images := /* find all images */
+	// Extract images
+	images := imgPattern.FindAllStringSubmatch(htmlContent, -1)
 	fmt.Println("\nImages found:")
 	for _, img := range images {
-		/* extract src, alt, dimensions and display */
+		fmt.Printf("  Src: %s", img[1])
+		if img[2] != "" {
+			fmt.Printf(", Alt: %s", img[2])
+		}
+		if img[3] != "" && img[4] != "" {
+			fmt.Printf(", Size: %sx%s", img[3], img[4])
+		}
+		fmt.Println()
 	}
 	
 	fmt.Println("\n=== Data Validation ===")
 	
-	// TODO: Validate various data formats
-	creditCardPattern := /* compile regex for credit card validation */
-	ipAddressPattern := /* compile regex for IP address validation */
-	passwordPattern := /* compile regex for password strength */
+	// Validate various data formats
+	creditCardPattern := regexp.MustCompile(`^\d{4}-?\d{4}-?\d{4}-?\d{4}$`)
+	ipAddressPattern := regexp.MustCompile(`^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$`)
+	passwordPattern := regexp.MustCompile(`^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$`)
 	
 	testData := map[string][]string{
 		"Credit Cards": {
@@ -208,10 +236,10 @@ Another fox appeared, and both foxes ran quickly.`
 	
 	fmt.Println("Data validation:")
 	
-	// TODO: Validate credit cards
+	// Validate credit cards
 	fmt.Println("\nCredit Card validation:")
 	for _, card := range testData["Credit Cards"] {
-		valid := /* validate credit card */
+		valid := creditCardPattern.MatchString(card)
 		status := "❌ Invalid"
 		if valid {
 			status = "✅ Valid"
@@ -219,10 +247,10 @@ Another fox appeared, and both foxes ran quickly.`
 		fmt.Printf("  %s: %s\n", card, status)
 	}
 	
-	// TODO: Validate IP addresses
+	// Validate IP addresses
 	fmt.Println("\nIP Address validation:")
 	for _, ip := range testData["IP Addresses"] {
-		valid := /* validate IP address */
+		valid := ipAddressPattern.MatchString(ip)
 		status := "❌ Invalid"
 		if valid {
 			status = "✅ Valid"
@@ -230,10 +258,10 @@ Another fox appeared, and both foxes ran quickly.`
 		fmt.Printf("  %s: %s\n", ip, status)
 	}
 	
-	// TODO: Validate passwords (at least 8 chars, 1 upper, 1 lower, 1 digit, 1 special)
+	// Validate passwords (at least 8 chars, 1 upper, 1 lower, 1 digit, 1 special)
 	fmt.Println("\nPassword strength validation:")
 	for _, password := range testData["Passwords"] {
-		valid := /* validate password strength */
+		valid := passwordPattern.MatchString(password)
 		status := "❌ Weak"
 		if valid {
 			status = "✅ Strong"

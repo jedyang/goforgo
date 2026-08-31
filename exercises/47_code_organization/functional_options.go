@@ -1,13 +1,5 @@
-// functional_options.go
-// Refactor a constructor with too many parameters using the functional options pattern
-//
-// The functional options pattern replaces long parameter lists with
-// self-documenting option functions. Instead of:
-//   NewServer("api", ":8080", 30, true, 100, "v2")
-// You write:
-//   NewServer("api", WithAddress(":8080"), WithTimeout(30), WithTLS(true))
-//
-// Refactor the HTTPClient constructor to use functional options.
+// functional_options.go - SOLUTION
+// Refactored to use the functional options pattern.
 
 package main
 
@@ -28,34 +20,73 @@ type HTTPClient struct {
 	headers        map[string]string
 }
 
-// BUG: This constructor has too many parameters. Callers must remember
-// the order and provide values for everything, even defaults.
-//
-// TODO: Refactor to use the functional options pattern:
-// 1. Define an Option type: type Option func(*HTTPClient)
-// 2. Create With... functions for each option
-// 3. Change NewHTTPClient to accept (baseURL string, opts ...Option)
-// 4. Set sensible defaults, then apply options
-func NewHTTPClient(
-	baseURL string,
-	timeout time.Duration,
-	maxRetries int,
-	retryDelay time.Duration,
-	followRedirect bool,
-	maxRedirects int,
-	userAgent string,
-	headers map[string]string,
-) *HTTPClient {
-	return &HTTPClient{
-		baseURL:        baseURL,
-		timeout:        timeout,
-		maxRetries:     maxRetries,
-		retryDelay:     retryDelay,
-		followRedirect: followRedirect,
-		maxRedirects:   maxRedirects,
-		userAgent:      userAgent,
-		headers:        headers,
+// Option is a function that configures an HTTPClient.
+type Option func(*HTTPClient)
+
+// WithTimeout sets the request timeout.
+func WithTimeout(d time.Duration) Option {
+	return func(c *HTTPClient) {
+		c.timeout = d
 	}
+}
+
+// WithMaxRetries sets the maximum number of retries.
+func WithMaxRetries(n int) Option {
+	return func(c *HTTPClient) {
+		c.maxRetries = n
+	}
+}
+
+// WithRetryDelay sets the delay between retries.
+func WithRetryDelay(d time.Duration) Option {
+	return func(c *HTTPClient) {
+		c.retryDelay = d
+	}
+}
+
+// WithNoRedirects disables following redirects.
+func WithNoRedirects() Option {
+	return func(c *HTTPClient) {
+		c.followRedirect = false
+		c.maxRedirects = 0
+	}
+}
+
+// WithUserAgent sets the User-Agent header.
+func WithUserAgent(ua string) Option {
+	return func(c *HTTPClient) {
+		c.userAgent = ua
+	}
+}
+
+// WithHeader adds a custom header.
+func WithHeader(key, value string) Option {
+	return func(c *HTTPClient) {
+		if c.headers == nil {
+			c.headers = make(map[string]string)
+		}
+		c.headers[key] = value
+	}
+}
+
+// Fixed: Accepts variadic options with sensible defaults.
+func NewHTTPClient(baseURL string, opts ...Option) *HTTPClient {
+	c := &HTTPClient{
+		baseURL:        baseURL,
+		timeout:        30 * time.Second,
+		maxRetries:     3,
+		retryDelay:     1 * time.Second,
+		followRedirect: true,
+		maxRedirects:   10,
+		userAgent:      "GoForGo/1.0",
+		headers:        make(map[string]string),
+	}
+
+	for _, opt := range opts {
+		opt(c)
+	}
+
+	return c
 }
 
 func (c *HTTPClient) Describe() {
@@ -72,73 +103,36 @@ func (c *HTTPClient) Describe() {
 		for k, v := range c.headers {
 			fmt.Printf("    %s: %s\n", k, v)
 		}
+	} else {
+		fmt.Println("  Custom Headers:")
 	}
 }
 
 func main() {
 	fmt.Println("=== Functional Options Pattern ===")
 
-	// BUG: This call is hard to read. What does 30, 3, true, 10 mean?
-	// TODO: After refactoring, create the clients using functional options.
-
-	// Client 1: Simple client with mostly defaults
-	// After refactoring, this should be:
-	//   client1 := NewHTTPClient("https://api.example.com")
+	// Client 1: Simple client with all defaults
 	fmt.Println("\n--- Client 1: Defaults ---")
-	client1 := NewHTTPClient(
-		"https://api.example.com",
-		30*time.Second,  // timeout
-		3,               // maxRetries
-		1*time.Second,   // retryDelay
-		true,            // followRedirect
-		10,              // maxRedirects
-		"GoForGo/1.0",  // userAgent
-		nil,             // headers
-	)
+	client1 := NewHTTPClient("https://api.example.com")
 	client1.Describe()
 
-	// Client 2: Custom timeout and retries
-	// After refactoring, this should be:
-	//   client2 := NewHTTPClient("https://slow.example.com",
-	//       WithTimeout(60*time.Second),
-	//       WithMaxRetries(5),
-	//       WithRetryDelay(2*time.Second),
-	//   )
+	// Client 2: Custom timeout and retries - only specify what differs
 	fmt.Println("\n--- Client 2: Custom timeout ---")
-	client2 := NewHTTPClient(
-		"https://slow.example.com",
-		60*time.Second,
-		5,
-		2*time.Second,
-		true,
-		10,
-		"GoForGo/1.0",
-		nil,
+	client2 := NewHTTPClient("https://slow.example.com",
+		WithTimeout(60*time.Second),
+		WithMaxRetries(5),
+		WithRetryDelay(2*time.Second),
 	)
 	client2.Describe()
 
-	// Client 3: Full customization with headers
-	// After refactoring, this should be:
-	//   client3 := NewHTTPClient("https://internal.example.com",
-	//       WithTimeout(10*time.Second),
-	//       WithNoRedirects(),
-	//       WithUserAgent("InternalBot/2.0"),
-	//       WithHeader("Authorization", "Bearer token123"),
-	//       WithHeader("X-Request-ID", "abc-456"),
-	//   )
+	// Client 3: Full customization - self-documenting option names
 	fmt.Println("\n--- Client 3: Full custom ---")
-	client3 := NewHTTPClient(
-		"https://internal.example.com",
-		10*time.Second,
-		3,
-		1*time.Second,
-		false,
-		0,
-		"InternalBot/2.0",
-		map[string]string{
-			"Authorization": "Bearer token123",
-			"X-Request-ID":  "abc-456",
-		},
+	client3 := NewHTTPClient("https://internal.example.com",
+		WithTimeout(10*time.Second),
+		WithNoRedirects(),
+		WithUserAgent("InternalBot/2.0"),
+		WithHeader("Authorization", "Bearer token123"),
+		WithHeader("X-Request-ID", "abc-456"),
 	)
 	client3.Describe()
 

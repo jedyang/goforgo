@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 // sql_basics.go
 // Learn database operations with Go's database/sql package
 
@@ -12,67 +15,71 @@ import (
 	_ "github.com/mattn/go-sqlite3" // SQLite driver
 )
 
-// TODO: User struct for database operations
+// User struct for database operations
 type User struct {
-	/* define fields: ID, Name, Email, CreatedAt, IsActive */
+	ID        int       `json:"id"`
+	Name      string    `json:"name"`
+	Email     string    `json:"email"`
+	CreatedAt time.Time `json:"created_at"`
+	IsActive  bool      `json:"is_active"`
 }
 
 func main() {
 	fmt.Println("=== SQL Database Basics ===")
 	
-	// TODO: Create database connection
-	db, err := /* open SQLite database connection to "users.db" */
-	if /* check for error */ {
-		/* log fatal error */
+	// Create database connection
+	db, err := sql.Open("sqlite3", "users.db")
+	if err != nil {
+		log.Fatal("Failed to open database:", err)
 	}
-	defer /* close database connection */
+	defer db.Close()
 	
-	// TODO: Initialize database schema
-	if err := /* call initializeSchema with db */; err != nil {
-		/* log fatal error */
+	// Initialize database schema
+	if err := initializeSchema(db); err != nil {
+		log.Fatal("Failed to initialize schema:", err)
 	}
 	
-	// TODO: Demonstrate CRUD operations
+	// Demonstrate CRUD operations
 	fmt.Println("1. Creating users...")
-	if err := /* call createUsers with db */; err != nil {
-		/* log error */
+	if err := createUsers(db); err != nil {
+		log.Printf("Error creating users: %v", err)
 	}
 	
 	fmt.Println("\n2. Reading users...")
-	if err := /* call readUsers with db */; err != nil {
-		/* log error */
+	if err := readUsers(db); err != nil {
+		log.Printf("Error reading users: %v", err)
 	}
 	
 	fmt.Println("\n3. Updating users...")
-	if err := /* call updateUser with db and user ID 1 */; err != nil {
-		/* log error */
+	if err := updateUser(db, 1); err != nil {
+		log.Printf("Error updating user: %v", err)
 	}
 	
 	fmt.Println("\n4. Reading users after update...")
-	if err := /* call readUsers with db */; err != nil {
-		/* log error */
+	if err := readUsers(db); err != nil {
+		log.Printf("Error reading users: %v", err)
 	}
 	
 	fmt.Println("\n5. Deleting user...")
-	if err := /* call deleteUser with db and user ID 2 */; err != nil {
-		/* log error */
+	if err := deleteUser(db, 2); err != nil {
+		log.Printf("Error deleting user: %v", err)
 	}
 	
 	fmt.Println("\n6. Final user list...")
-	if err := /* call readUsers with db */; err != nil {
-		/* log error */
+	if err := readUsers(db); err != nil {
+		log.Printf("Error reading users: %v", err)
 	}
 	
-	// TODO: Demonstrate transactions
+	// Demonstrate transactions
 	fmt.Println("\n7. Transaction demo...")
-	if err := /* call demonstrateTransaction with db */; err != nil {
-		/* log error */
+	if err := demonstrateTransaction(db); err != nil {
+		log.Printf("Error in transaction: %v", err)
 	}
 	
 	fmt.Println("\nSQL operations completed successfully!")
 }
 
-// TODO: Initialize database schema
+// Initialize database schema
 func initializeSchema(db *sql.DB) error {
 	query := `
 	CREATE TABLE IF NOT EXISTS users (
@@ -83,16 +90,16 @@ func initializeSchema(db *sql.DB) error {
 		is_active BOOLEAN DEFAULT 1
 	)`
 	
-	/* execute the create table query */
-	if /* check for error */ {
-		return /* wrap error with context */
+	_, err := db.Exec(query)
+	if err != nil {
+		return fmt.Errorf("failed to create table: %w", err)
 	}
 	
 	fmt.Println("Database schema initialized")
 	return nil
 }
 
-// TODO: Create sample users
+// Create sample users
 func createUsers(db *sql.DB) error {
 	users := []User{
 		{Name: "Alice Johnson", Email: "alice@example.com", IsActive: true},
@@ -100,182 +107,183 @@ func createUsers(db *sql.DB) error {
 		{Name: "Charlie Brown", Email: "charlie@example.com", IsActive: false},
 	}
 	
-	// TODO: Prepare insert statement
-	stmt, err := /* prepare insert statement for users table */
-	if /* check for error */ {
+	// Prepare insert statement
+	stmt, err := db.Prepare(`INSERT INTO users (name, email, is_active) VALUES (?, ?, ?)`)
+	if err != nil {
 		return err
 	}
-	defer /* close statement */
+	defer stmt.Close()
 	
 	for _, user := range users {
-		// TODO: Execute insert for each user
-		result, err := /* execute statement with user data */
-		if /* check for error */ {
-			/* log error and continue */
+		// Execute insert for each user
+		result, err := stmt.Exec(user.Name, user.Email, user.IsActive)
+		if err != nil {
+			log.Printf("Failed to insert user %s: %v", user.Name, err)
 			continue
 		}
 		
-		// TODO: Get inserted ID
-		id, err := /* get last insert ID from result */
-		if /* check for error */ {
-			/* log error */
+		// Get inserted ID
+		id, err := result.LastInsertId()
+		if err != nil {
+			log.Printf("Failed to get insert ID for %s: %v", user.Name, err)
 		} else {
-			/* log success with user name and ID */
+			fmt.Printf("Created user: %s (ID: %d)\n", user.Name, id)
 		}
 	}
 	
 	return nil
 }
 
-// TODO: Read all users from database
+// Read all users from database
 func readUsers(db *sql.DB) error {
-	// TODO: Execute select query
-	rows, err := /* query all users ordered by ID */
-	if /* check for error */ {
+	// Execute select query
+	rows, err := db.Query(`SELECT id, name, email, created_at, is_active FROM users ORDER BY id`)
+	if err != nil {
 		return err
 	}
-	defer /* close rows */
+	defer rows.Close()
 	
 	fmt.Println("Current users:")
 	fmt.Println("ID | Name           | Email                | Created At          | Active")
 	fmt.Println("---|----------------|----------------------|---------------------|-------")
 	
-	// TODO: Iterate through results
-	for /* iterate through rows */ {
+	// Iterate through results
+	for rows.Next() {
 		var user User
 		var createdAtStr string
 		
-		// TODO: Scan row data into variables
-		err := /* scan row into user struct fields and createdAtStr */
-		if /* check for error */ {
-			/* log error and continue */
+		// Scan row data into variables
+		err := rows.Scan(&user.ID, &user.Name, &user.Email, &createdAtStr, &user.IsActive)
+		if err != nil {
+			log.Printf("Failed to scan row: %v", err)
 			continue
 		}
 		
-		// TODO: Parse created_at timestamp
-		createdAt, err := /* parse createdAtStr as time */
+		// Parse created_at timestamp
+		createdAt, err := time.Parse("2006-01-02 15:04:05", createdAtStr)
 		if err == nil {
 			user.CreatedAt = createdAt
 		}
 		
-		// TODO: Format and print user data
+		// Format and print user data
 		activeStr := "No"
 		if user.IsActive {
 			activeStr = "Yes"
 		}
 		
-		/* print formatted user data */
+		fmt.Printf("%2d | %-14s | %-20s | %-19s | %s\n",
+			user.ID, user.Name, user.Email, formatTime(user.CreatedAt), activeStr)
 	}
 	
-	// TODO: Check for iteration errors
-	if err := /* check rows.Err() */; err != nil {
+	// Check for iteration errors
+	if err := rows.Err(); err != nil {
 		return err
 	}
 	
 	return nil
 }
 
-// TODO: Update user information
+// Update user information
 func updateUser(db *sql.DB, userID int) error {
-	// TODO: Update user's name and email
+	// Update user's name and email
 	query := `UPDATE users SET name = ?, email = ? WHERE id = ?`
 	
-	result, err := /* execute update query */
-	if /* check for error */ {
+	result, err := db.Exec(query, "Alice Smith-Updated", "alice.updated@example.com", userID)
+	if err != nil {
 		return err
 	}
 	
-	// TODO: Check how many rows were affected
-	rowsAffected, err := /* get rows affected from result */
-	if /* check for error */ {
+	// Check how many rows were affected
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
 		return err
 	}
 	
 	if rowsAffected == 0 {
-		/* log no rows updated message */
+		fmt.Printf("No user found with ID %d to update\n", userID)
 	} else {
-		/* log successful update message */
+		fmt.Printf("Successfully updated user ID %d\n", userID)
 	}
 	
 	return nil
 }
 
-// TODO: Delete user from database
+// Delete user from database
 func deleteUser(db *sql.DB, userID int) error {
-	// TODO: Delete user by ID
+	// Delete user by ID
 	query := `DELETE FROM users WHERE id = ?`
 	
-	result, err := /* execute delete query */
-	if /* check for error */ {
+	result, err := db.Exec(query, userID)
+	if err != nil {
 		return err
 	}
 	
-	// TODO: Check deletion result
-	rowsAffected, err := /* get rows affected from result */
-	if /* check for error */ {
+	// Check deletion result
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
 		return err
 	}
 	
 	if rowsAffected == 0 {
-		/* log no rows deleted message */
+		fmt.Printf("No user found with ID %d to delete\n", userID)
 	} else {
-		/* log successful deletion message */
+		fmt.Printf("Successfully deleted user ID %d\n", userID)
 	}
 	
 	return nil
 }
 
-// TODO: Demonstrate database transactions
+// Demonstrate database transactions
 func demonstrateTransaction(db *sql.DB) error {
-	// TODO: Begin transaction
-	tx, err := /* begin database transaction */
-	if /* check for error */ {
+	// Begin transaction
+	tx, err := db.Begin()
+	if err != nil {
 		return err
 	}
 	
-	// TODO: Set up transaction cleanup
+	// Set up transaction cleanup
 	defer func() {
 		if r := recover(); r != nil {
-			/* rollback transaction */
-			/* log rollback due to panic */
+			tx.Rollback()
+			log.Printf("Transaction rolled back due to panic: %v", r)
 		}
 	}()
 	
-	// TODO: Insert multiple users in transaction
+	// Insert multiple users in transaction
 	insertQuery := `INSERT INTO users (name, email, is_active) VALUES (?, ?, ?)`
 	
 	// Insert first user
-	_, err = /* execute insert in transaction */
-	if /* check for error */ {
-		/* rollback transaction */
-		return /* wrap error */
+	_, err = tx.Exec(insertQuery, "David Wilson", "david@example.com", true)
+	if err != nil {
+		tx.Rollback()
+		return fmt.Errorf("failed to insert first user in transaction: %w", err)
 	}
 	
 	// Insert second user
-	_, err = /* execute insert in transaction */
-	if /* check for error */ {
-		/* rollback transaction */
-		return /* wrap error */
+	_, err = tx.Exec(insertQuery, "Emma Davis", "emma@example.com", true)
+	if err != nil {
+		tx.Rollback()
+		return fmt.Errorf("failed to insert second user in transaction: %w", err)
 	}
 	
-	// TODO: Simulate conditional logic (rollback scenario)
+	// Simulate conditional logic (rollback scenario)
 	rollbackDemo := false // Set to true to see rollback
 	if rollbackDemo {
-		/* rollback transaction */
-		/* log rollback demo message */
+		tx.Rollback()
+		fmt.Println("Transaction rolled back (demo)")
 		return nil
 	}
 	
-	// TODO: Commit transaction
-	if err := /* commit transaction */; err != nil {
-		return /* wrap error */
+	// Commit transaction
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("failed to commit transaction: %w", err)
 	}
 	
-	/* log successful transaction completion */
+	fmt.Println("Transaction completed successfully - 2 users added")
 	return nil
 }
 
-// TODO: Helper function to format time
+// Helper function to format time
 func formatTime(t time.Time) string {
-	return /* format time as "2006-01-02 15:04:05" */
+	return t.Format("2006-01-02 15:04:05")
 }

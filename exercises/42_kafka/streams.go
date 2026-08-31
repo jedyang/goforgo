@@ -1,6 +1,7 @@
-// GoForGo Exercise: Kafka Streams
-// Learn stream processing patterns with Kafka: filtering, transforming, and aggregating messages
+//go:build ignore
+// +build ignore
 
+// GoForGo Solution: Kafka Streams
 package main
 
 import (
@@ -13,7 +14,6 @@ import (
 	"github.com/segmentio/kafka-go"
 )
 
-// TODO: Define event structures and stream processor
 type Event struct {
 	UserID    string    `json:"user_id"`
 	EventType string    `json:"event_type"`
@@ -22,20 +22,69 @@ type Event struct {
 }
 
 type StreamProcessor struct {
-	// Your StreamProcessor struct here
+	reader *kafka.Reader
+	writer *kafka.Writer
 }
 
-// TODO: Implement stream processing methods
 func NewStreamProcessor(inputTopic, outputTopic string, brokers []string) *StreamProcessor {
-	// Your implementation here
-	return nil
+	reader := kafka.NewReader(kafka.ReaderConfig{
+		Brokers: brokers,
+		Topic:   inputTopic,
+		GroupID: "stream-processor",
+	})
+	
+	writer := &kafka.Writer{
+		Addr:  kafka.TCP(brokers...),
+		Topic: outputTopic,
+	}
+
+	return &StreamProcessor{reader: reader, writer: writer}
 }
 
 func (sp *StreamProcessor) processStream(ctx context.Context) error {
-	// Your implementation here
-	return nil
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+			msg, err := sp.reader.ReadMessage(ctx)
+			if err != nil {
+				return err
+			}
+
+			var event Event
+			if err := json.Unmarshal(msg.Value, &event); err != nil {
+				log.Printf("Error unmarshaling event: %v", err)
+				continue
+			}
+
+			// Filter and transform
+			if event.EventType == "purchase" {
+				processedEvent := map[string]interface{}{
+					"user_id":     event.UserID,
+					"processed":   true,
+					"timestamp":   time.Now(),
+					"original":    event,
+				}
+
+				processedData, _ := json.Marshal(processedEvent)
+				sp.writer.WriteMessages(ctx, kafka.Message{
+					Key:   msg.Key,
+					Value: processedData,
+				})
+				
+				log.Printf("Processed purchase event for user: %s", event.UserID)
+			}
+		}
+	}
 }
 
 func main() {
+	processor := NewStreamProcessor("input-events", "processed-events", []string{"localhost:9092"})
+	
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	processor.processStream(ctx)
 	fmt.Println("Kafka streams operations completed!")
 }

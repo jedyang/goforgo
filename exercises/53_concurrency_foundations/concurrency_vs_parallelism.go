@@ -1,14 +1,10 @@
-// concurrency_vs_parallelism.go
+//go:build ignore
+// +build ignore
+
+// concurrency_vs_parallelism.go - SOLUTION
 // Understand the difference between concurrency and parallelism,
 // and learn that concurrency is NOT always faster.
 // Based on 100 Go Mistakes #55 and #56.
-//
-// Concurrency is about STRUCTURE: dealing with multiple things at once.
-// Parallelism is about EXECUTION: doing multiple things at once.
-// Spawning goroutines for tiny work units wastes more on overhead
-// than you gain from parallel execution.
-//
-// I AM NOT DONE YET!
 
 package main
 
@@ -20,7 +16,11 @@ import (
 
 var goroutinesSpawned int64
 
-// merge combines two sorted slices into one sorted slice.
+// concurrencyThreshold defines the minimum slice size that justifies
+// spawning goroutines. Below this, sequential sorting is faster because
+// goroutine creation overhead exceeds the benefit of parallel execution.
+const concurrencyThreshold = 4
+
 func merge(left, right []int) []int {
 	result := make([]int, 0, len(left)+len(right))
 	i, j := 0, 0
@@ -38,7 +38,6 @@ func merge(left, right []int) []int {
 	return result
 }
 
-// sequentialMergeSort sorts without goroutines.
 func sequentialMergeSort(data []int) []int {
 	if len(data) <= 1 {
 		return data
@@ -49,22 +48,22 @@ func sequentialMergeSort(data []int) []int {
 	return merge(left, right)
 }
 
-// concurrentMergeSort sorts using goroutines for parallelism.
-//
-// FIX: This function spawns goroutines for EVERY recursive call, even for
-// slices of 2-3 elements. Each goroutine costs ~2KB of stack space plus
-// scheduler overhead, which far exceeds the cost of sorting a tiny slice.
-//
-// Add a const `concurrencyThreshold = 4`. When len(data) is at or below the
-// threshold, sort sequentially instead of spawning new goroutines.
+// concurrentMergeSort only spawns goroutines when the slice is large
+// enough for parallelism to pay off. Small slices are sorted sequentially.
 func concurrentMergeSort(data []int) []int {
 	if len(data) <= 1 {
 		return data
 	}
 	mid := len(data) / 2
 
-	// BUG: Always spawns goroutines regardless of slice size.
-	// For a 16-element array this creates 30 goroutines!
+	// Below threshold: sort sequentially to avoid goroutine overhead
+	if len(data) <= concurrencyThreshold {
+		left := concurrentMergeSort(data[:mid])
+		right := concurrentMergeSort(data[mid:])
+		return merge(left, right)
+	}
+
+	// Above threshold: parallel execution is worthwhile
 	var left, right []int
 	var wg sync.WaitGroup
 	wg.Add(2)
@@ -100,7 +99,6 @@ func main() {
 
 	data := []int{16, 4, 10, 14, 7, 9, 3, 2, 8, 1, 15, 11, 12, 6, 5, 13}
 
-	// Sequential sort
 	seqData := make([]int, len(data))
 	copy(seqData, data)
 	seqResult := sequentialMergeSort(seqData)
@@ -108,7 +106,6 @@ func main() {
 	fmt.Printf("Sorted correctly: %v\n", isSorted(seqResult))
 	fmt.Println()
 
-	// Concurrent sort
 	concData := make([]int, len(data))
 	copy(concData, data)
 	atomic.StoreInt64(&goroutinesSpawned, 0)

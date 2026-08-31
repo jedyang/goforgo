@@ -1,4 +1,7 @@
-// path_manipulation.go
+//go:build ignore
+// +build ignore
+
+// path_manipulation.go - SOLUTION
 // Learn advanced path manipulation: URL paths, cleaning, joining, and path utilities
 
 package main
@@ -16,7 +19,7 @@ func main() {
 	
 	fmt.Println("\n=== Filepath Operations ===")
 	
-	// TODO: Test various filepath operations
+	// Test various filepath operations
 	testPaths := []string{
 		"/home/user/documents/file.txt",
 		"../relative/../path/to/file.go",
@@ -31,33 +34,36 @@ func main() {
 	
 	fmt.Println("Filepath analysis:")
 	for _, p := range testPaths {
+		originalPath := p
 		if p == "" {
 			p = "<empty>"
 		}
 		
 		fmt.Printf("\nPath: %s\n", p)
 		
-		// TODO: Get directory and filename
-		dir := /* get directory part */
-		base := /* get base filename */
-		ext := /* get file extension */
-		
-		fmt.Printf("  Dir: %s\n", dir)
-		fmt.Printf("  Base: %s\n", base)
-		fmt.Printf("  Ext: %s\n", ext)
-		
-		// TODO: Clean the path
-		cleaned := /* clean the path */
-		fmt.Printf("  Cleaned: %s\n", cleaned)
-		
-		// TODO: Check if path is absolute
-		isAbs := /* check if absolute */
-		fmt.Printf("  Is Absolute: %t\n", isAbs)
+		if originalPath != "" {
+			// Get directory and filename
+			dir := filepath.Dir(originalPath)
+			base := filepath.Base(originalPath)
+			ext := filepath.Ext(originalPath)
+			
+			fmt.Printf("  Dir: %s\n", dir)
+			fmt.Printf("  Base: %s\n", base)
+			fmt.Printf("  Ext: %s\n", ext)
+			
+			// Clean the path
+			cleaned := filepath.Clean(originalPath)
+			fmt.Printf("  Cleaned: %s\n", cleaned)
+			
+			// Check if path is absolute
+			isAbs := filepath.IsAbs(originalPath)
+			fmt.Printf("  Is Absolute: %t\n", isAbs)
+		}
 	}
 	
 	fmt.Println("\n=== Path Joining ===")
 	
-	// TODO: Test path joining
+	// Test path joining
 	pathParts := [][]string{
 		{"home", "user", "documents"},
 		{"", "absolute", "path"},
@@ -69,14 +75,14 @@ func main() {
 	
 	fmt.Println("Path joining examples:")
 	for i, parts := range pathParts {
-		// TODO: Join path parts
-		joined := /* join path parts */
+		// Join path parts
+		joined := filepath.Join(parts...)
 		fmt.Printf("  %d. %v → %s\n", i+1, parts, joined)
 	}
 	
 	fmt.Println("\n=== Relative Path Calculations ===")
 	
-	// TODO: Calculate relative paths
+	// Calculate relative paths
 	basePaths := []string{
 		"/home/user/documents",
 		"/var/www/html",
@@ -94,8 +100,8 @@ func main() {
 		if i < len(targetPaths) {
 			target := targetPaths[i]
 			
-			// TODO: Calculate relative path from base to target
-			rel, err := /* calculate relative path */
+			// Calculate relative path from base to target
+			rel, err := filepath.Rel(base, target)
 			if err != nil {
 				fmt.Printf("  Error: %v\n", err)
 			} else {
@@ -109,7 +115,7 @@ func main() {
 	
 	fmt.Println("\n=== URL Path Manipulation ===")
 	
-	// TODO: Work with URL paths
+	// Work with URL paths
 	testURLs := []string{
 		"https://example.com/api/v1/users",
 		"http://localhost:8080/path/to/resource?param=value",
@@ -119,8 +125,8 @@ func main() {
 	
 	fmt.Println("URL path manipulation:")
 	for _, urlStr := range testURLs {
-		// TODO: Parse URL
-		u, err := /* parse URL */
+		// Parse URL
+		u, err := url.Parse(urlStr)
 		if err != nil {
 			fmt.Printf("Error parsing URL %s: %v\n", urlStr, err)
 			continue
@@ -131,14 +137,14 @@ func main() {
 		fmt.Printf("  Host: %s\n", u.Host)
 		fmt.Printf("  Path: %s\n", u.Path)
 		
-		// TODO: Clean and manipulate URL path
-		cleanPath := /* clean URL path */
+		// Clean and manipulate URL path
+		cleanPath := path.Clean(u.Path)
 		u.Path = cleanPath
 		fmt.Printf("  Cleaned Path: %s\n", cleanPath)
 		
-		// TODO: Join additional path segments
+		// Join additional path segments
 		additionalPath := "extra/segment"
-		newPath := /* join URL path with additional segment */
+		newPath := path.Join(u.Path, additionalPath)
 		u.Path = newPath
 		fmt.Printf("  Extended Path: %s\n", newPath)
 		fmt.Printf("  Final URL: %s\n", u.String())
@@ -146,12 +152,13 @@ func main() {
 	
 	fmt.Println("\n=== Path Pattern Matching ===")
 	
-	// TODO: Test path pattern matching
+	// Test path pattern matching
 	patterns := []string{
 		"*.txt",
 		"test_*.go",
-		"**/*.json",
-		"src/**/main.go",
+		// Note: ** is not supported by filepath.Match, using simpler patterns
+		"*.json",
+		"main.go",
 		"[abc]*.log",
 	}
 	
@@ -159,12 +166,11 @@ func main() {
 		"document.txt",
 		"test_helper.go",
 		"config.json",
-		"src/main.go",
+		"main.go",
 		"a_file.log",
 		"data.xml",
 		"test_runner.go",
-		"deep/nested/config.json",
-		"src/cmd/app/main.go",
+		"settings.json",
 		"b_debug.log",
 	}
 	
@@ -174,8 +180,8 @@ func main() {
 		fmt.Printf("  Matches:\n")
 		
 		for _, file := range testFiles {
-			// TODO: Check if file matches pattern
-			matched, err := /* check pattern match */
+			// Check if file matches pattern
+			matched, err := filepath.Match(pattern, file)
 			if err != nil {
 				fmt.Printf("    Error matching %s: %v\n", file, err)
 			} else if matched {
@@ -186,10 +192,10 @@ func main() {
 	
 	fmt.Println("\n=== Path Utilities ===")
 	
-	// TODO: Custom path utilities
+	// Custom path utilities
 	fmt.Println("Custom path utilities:")
 	
-	// TODO: Extract filename without extension
+	// Extract filename without extension
 	testFilenames := []string{
 		"document.pdf",
 		"archive.tar.gz",
@@ -201,12 +207,16 @@ func main() {
 	
 	fmt.Println("\nFilename without extension:")
 	for _, filename := range testFilenames {
-		// TODO: Remove extension from filename
-		withoutExt := /* remove extension */
+		// Remove extension from filename
+		ext := filepath.Ext(filename)
+		withoutExt := filename
+		if ext != "" {
+			withoutExt = filename[:len(filename)-len(ext)]
+		}
 		fmt.Printf("  %s → %s\n", filename, withoutExt)
 	}
 	
-	// TODO: Path validation
+	// Path validation
 	fmt.Println("\nPath validation:")
 	potentiallyDangerousPaths := []string{
 		"../../../etc/passwd",
@@ -219,8 +229,12 @@ func main() {
 	
 	basePath := "/home/user/webapp"
 	for _, p := range potentiallyDangerousPaths {
-		// TODO: Check if path is safe (doesn't escape base directory)
-		isSafe := /* check if path is safe */
+		// Check if path is safe (doesn't escape base directory)
+		cleanedPath := filepath.Clean(p)
+		absPath := filepath.Join(basePath, cleanedPath)
+		relPath, err := filepath.Rel(basePath, absPath)
+		
+		isSafe := err == nil && !strings.HasPrefix(relPath, "..")
 		status := "✅ Safe"
 		if !isSafe {
 			status = "❌ Dangerous"
@@ -228,7 +242,7 @@ func main() {
 		fmt.Printf("  %s: %s\n", p, status)
 	}
 	
-	// TODO: Path normalization
+	// Path normalization
 	fmt.Println("\nPath normalization:")
 	unnormalizedPaths := []string{
 		"./path/../to/./file",
@@ -238,31 +252,53 @@ func main() {
 	}
 	
 	for _, p := range unnormalizedPaths {
-		// TODO: Normalize path
-		normalized := /* normalize path */
+		// Normalize path
+		normalized := filepath.Clean(p)
 		fmt.Printf("  %s → %s\n", p, normalized)
 	}
 	
 	fmt.Println("\n=== Path Building Utilities ===")
 	
-	// TODO: Build paths programmatically
+	// Build paths programmatically
 	fmt.Println("Building paths programmatically:")
 	
-	// TODO: Create a path builder
+	// Create a path builder
 	type PathBuilder struct {
-		// TODO: Define fields for building paths
+		segments []string
 	}
 	
-	// TODO: PathBuilder methods
-	// NewPathBuilder() *PathBuilder
-	// (pb *PathBuilder) Root(root string) *PathBuilder
-	// (pb *PathBuilder) Add(segment string) *PathBuilder
-	// (pb *PathBuilder) AddMany(segments ...string) *PathBuilder
-	// (pb *PathBuilder) Build() string
+	// PathBuilder methods
+	func NewPathBuilder() *PathBuilder {
+		return &PathBuilder{segments: make([]string, 0)}
+	}
 	
-	// TODO: Demonstrate path builder usage
-	pathBuilder := /* create new path builder */
-	complexPath := /* build complex path using builder */
+	func (pb *PathBuilder) Root(root string) *PathBuilder {
+		pb.segments = []string{root}
+		return pb
+	}
+	
+	func (pb *PathBuilder) Add(segment string) *PathBuilder {
+		pb.segments = append(pb.segments, segment)
+		return pb
+	}
+	
+	func (pb *PathBuilder) AddMany(segments ...string) *PathBuilder {
+		pb.segments = append(pb.segments, segments...)
+		return pb
+	}
+	
+	func (pb *PathBuilder) Build() string {
+		return filepath.Join(pb.segments...)
+	}
+	
+	// Demonstrate path builder usage
+	pathBuilder := NewPathBuilder()
+	complexPath := pathBuilder.
+		Root("/home").
+		Add("user").
+		AddMany("projects", "myapp", "src").
+		Add("main.go").
+		Build()
 	
 	fmt.Printf("Built path: %s\n", complexPath)
 	

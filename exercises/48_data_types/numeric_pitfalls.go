@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 package main
 
 import (
@@ -5,67 +8,55 @@ import (
 	"math"
 )
 
-// 100 Go Mistakes #17, #18, #19: Numeric Pitfalls
+// 100 Go Mistakes #17, #18, #19: Numeric Pitfalls (Solution)
 //
-// This exercise covers three common numeric mistakes in Go:
-// 1. Octal literal confusion (0-prefixed integers are octal!)
-// 2. Integer overflow (silently wraps around)
-// 3. Floating-point comparison (direct == fails for computed values)
-//
-// FIX all three functions so the program prints correct results.
+// Fixed all three numeric issues:
+// 1. Use octal literal 0o644 for file permissions
+// 2. Use int (or int64) to avoid overflow
+// 3. Use epsilon-based comparison for floats
 
-// setFilePermissions demonstrates octal literal confusion.
-// The developer wants Unix permission 644 (rw-r--r--) but
-// writes the literal incorrectly.
 func setFilePermissions() int {
-	// FIX: This is meant to represent Unix permission 644 (decimal 420).
-	// But 0644 in Go is an octal literal, which equals 420 in decimal.
-	// The bug here is the print statement treats it as if it were decimal 644.
-	perm := 644 // BUG: This is decimal 644, not octal 644!
+	// Fixed: Use explicit octal prefix 0o644 (Go 1.13+).
+	// This makes it clear we mean octal 644 = decimal 420.
+	perm := 0o644
 	fmt.Printf("File permission: %d (octal: %o)\n", perm, perm)
 	return perm
 }
 
-// computeFactorial shows how integer overflow silently wraps.
 func computeFactorial() {
-	// FIX: int8 can only hold values from -128 to 127.
-	// Computing 6! = 720 will overflow silently.
-	// Use a wider integer type.
-	var result int8 = 1
+	// Fixed: Use int instead of int8 to avoid overflow.
+	// int is at least 32 bits, which handles 6! = 720 easily.
+	var result int = 1
 	n := 6
 	for i := 1; i <= n; i++ {
-		result *= int8(i)
+		result *= i
 	}
 	fmt.Printf("Factorial of %d = %d\n", n, result)
 }
 
-// compareFloats shows why direct float comparison is dangerous.
 func compareFloats() {
 	// Force runtime computation to prevent Go's constant folding.
-	// Go's arbitrary-precision constants would hide the bug.
 	values := []float64{0.1, 0.2, 0.3}
-	a := values[0] + values[1] // 0.1 + 0.2 at runtime
-	b := values[2]             // 0.3
+	a := values[0] + values[1]
+	b := values[2]
 
-	// FIX: Direct floating-point comparison fails due to IEEE 754
-	// representation. Use an epsilon-based comparison instead.
-	if a == b {
+	// Fixed: Use epsilon-based comparison for floating-point values.
+	const epsilon = 1e-9
+	if math.Abs(a-b) < epsilon {
 		fmt.Println("0.1 + 0.2 == 0.3: true (correct)")
 	} else {
 		fmt.Println("0.1 + 0.2 == 0.3: false (wrong!)")
 	}
 
-	// Also demonstrate: large float addition losing precision
+	// Large float addition: acknowledge the precision limitation
 	big := 1_000_000_000.0
 	small := 0.000_000_001
 	sum := big + small
-	if sum == big {
+	if math.Abs(sum-big) < epsilon {
 		fmt.Println("Large float absorbed small value (precision lost!)")
 	} else {
 		fmt.Println("Large float preserved small value")
 	}
-
-	_ = math.Abs(0) // hint: math.Abs is useful for epsilon comparison
 }
 
 func main() {

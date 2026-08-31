@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 // distributed_tracing.go
 // Learn distributed tracing for microservice observability
 
@@ -9,36 +12,55 @@ import (
 	"log"
 	"math/rand"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
-// TODO: Trace context structure
+// Trace context structure
 type TraceContext struct {
-	/* define fields: TraceID, SpanID, ParentSpanID, Operation, StartTime, EndTime, Duration, Status, Tags, Logs */
+	TraceID      string             `json:"trace_id"`
+	SpanID       string             `json:"span_id"`
+	ParentSpanID string             `json:"parent_span_id,omitempty"`
+	Operation    string             `json:"operation"`
+	StartTime    time.Time          `json:"start_time"`
+	EndTime      time.Time          `json:"end_time,omitempty"`
+	Duration     time.Duration      `json:"duration,omitempty"`
+	Status       string             `json:"status"`
+	Tags         map[string]string  `json:"tags,omitempty"`
+	Spans        map[string]*Span   `json:"spans,omitempty"`
 }
 
-// TODO: Span structure for individual operations
+// Span structure for individual operations
 type Span struct {
-	/* define fields: SpanID, ParentSpanID, Operation, StartTime, EndTime, Duration, Status, Tags, Logs */
+	SpanID       string            `json:"span_id"`
+	ParentSpanID string            `json:"parent_span_id,omitempty"`
+	Operation    string            `json:"operation"`
+	StartTime    time.Time         `json:"start_time"`
+	EndTime      time.Time         `json:"end_time,omitempty"`
+	Duration     time.Duration     `json:"duration,omitempty"`
+	Status       string            `json:"status"`
+	Tags         map[string]string `json:"tags,omitempty"`
+	Logs         []string          `json:"logs,omitempty"`
 }
 
-// TODO: Trace collector structure
+// Trace collector structure
 type TraceCollector struct {
-	/* define fields: traces map, mutex for thread safety */
+	traces map[string]*TraceContext
+	mutex  sync.RWMutex
 }
 
-// TODO: Global trace collector instance
+// Global trace collector instance
 var (
-	/* declare global collector variable */
+	collector *TraceCollector
 )
 
 func main() {
 	fmt.Println("=== Distributed Tracing ===")
 	
-	// TODO: Initialize global trace collector
-	/* initialize collector */
+	// Initialize global trace collector
+	collector = NewTraceCollector()
 	
 	// Setup HTTP routes
 	http.HandleFunc("/order", handleOrderRequest)
@@ -54,118 +76,131 @@ func main() {
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }
 
-// TODO: Create new trace collector
+// Create new trace collector
 func NewTraceCollector() *TraceCollector {
 	return &TraceCollector{
-		/* initialize fields */
+		traces: make(map[string]*TraceContext),
+		mutex:  sync.RWMutex{},
 	}
 }
 
-// TODO: Start new trace
+// Start new trace
 func (tc *TraceCollector) StartTrace(operation string) *TraceContext {
-	/* lock mutex */
-	/* defer unlock mutex */
+	tc.mutex.Lock()
+	defer tc.mutex.Unlock()
 	
-	traceID := /* generate trace ID */
-	spanID := /* generate span ID */
+	traceID := generateID()
+	spanID := generateID()
 	
 	trace := &TraceContext{
-		/* initialize trace fields */
+		TraceID:   traceID,
+		SpanID:    spanID,
+		Operation: operation,
+		StartTime: time.Now(),
+		Status:    "in_progress",
+		Tags:      make(map[string]string),
+		Spans:     make(map[string]*Span),
 	}
 	
-	// TODO: Store trace in collector
-	/* store trace in traces map */
+	// Store trace in collector
+	tc.traces[traceID] = trace
 	
-	/* log trace start */
+	log.Printf("Started trace %s for operation: %s", traceID, operation)
 	return trace
 }
 
-// TODO: Start new span within trace
+// Start new span within trace
 func (tc *TraceCollector) StartSpan(traceID, parentSpanID, operation string) *Span {
-	/* lock mutex */
-	/* defer unlock mutex */
+	tc.mutex.Lock()
+	defer tc.mutex.Unlock()
 	
-	spanID := /* generate span ID */
+	spanID := generateID()
 	
 	span := &Span{
-		/* initialize span fields */
+		SpanID:       spanID,
+		ParentSpanID: parentSpanID,
+		Operation:    operation,
+		StartTime:    time.Now(),
+		Status:       "in_progress",
+		Tags:         make(map[string]string),
+		Logs:         make([]string, 0),
 	}
 	
-	// TODO: Add span to trace
-	trace, exists := /* get trace from traces map */
+	// Add span to trace
+	trace, exists := tc.traces[traceID]
 	if exists {
-		if /* check if trace spans map is nil */ {
-			/* initialize spans map */
+		if trace.Spans == nil {
+			trace.Spans = make(map[string]*Span)
 		}
-		/* store span in trace spans map */
+		trace.Spans[spanID] = span
 	}
 	
-	/* log span start */
+	log.Printf("Started span %s for operation: %s (trace: %s)", spanID, operation, traceID)
 	return span
 }
 
-// TODO: Finish span
+// Finish span
 func (tc *TraceCollector) FinishSpan(traceID, spanID string, status string, tags map[string]string) {
-	/* lock mutex */
-	/* defer unlock mutex */
+	tc.mutex.Lock()
+	defer tc.mutex.Unlock()
 	
-	trace, exists := /* get trace from traces map */
+	trace, exists := tc.traces[traceID]
 	if !exists {
 		return
 	}
 	
-	span, exists := /* get span from trace spans map */
+	span, exists := trace.Spans[spanID]
 	if !exists {
 		return
 	}
 	
-	// TODO: Update span with completion details
-	/* set span end time */
-	/* calculate span duration */
-	/* set span status */
-	/* set span tags */
+	// Update span with completion details
+	span.EndTime = time.Now()
+	span.Duration = span.EndTime.Sub(span.StartTime)
+	span.Status = status
+	span.Tags = addTags(span.Tags, tags)
 	
-	/* log span completion */
+	log.Printf("Finished span %s with status: %s (duration: %v)", spanID, status, span.Duration)
 }
 
-// TODO: Finish trace
+// Finish trace
 func (tc *TraceCollector) FinishTrace(traceID string, status string) {
-	/* lock mutex */
-	/* defer unlock mutex */
+	tc.mutex.Lock()
+	defer tc.mutex.Unlock()
 	
-	trace, exists := /* get trace from traces map */
+	trace, exists := tc.traces[traceID]
 	if !exists {
 		return
 	}
 	
-	// TODO: Update trace with completion details
-	/* set trace end time */
-	/* calculate trace duration */
-	/* set trace status */
+	// Update trace with completion details
+	trace.EndTime = time.Now()
+	trace.Duration = trace.EndTime.Sub(trace.StartTime)
+	trace.Status = status
 	
-	/* log trace completion */
+	log.Printf("Finished trace %s with status: %s (duration: %v)", traceID, status, trace.Duration)
 }
 
-// TODO: Get all traces
+// Get all traces
 func (tc *TraceCollector) GetTraces() map[string]*TraceContext {
-	/* lock mutex */
-	/* defer unlock mutex */
+	tc.mutex.RLock()
+	defer tc.mutex.RUnlock()
 	
-	// TODO: Return copy of traces
+	// Return copy of traces
 	result := make(map[string]*TraceContext)
-	for id, trace := range /* iterate over traces */ {
-		/* copy trace to result */
+	for id, trace := range tc.traces {
+		result[id] = trace
 	}
 	
 	return result
 }
 
-// TODO: Get specific trace
+// Get specific trace
 func (tc *TraceCollector) GetTrace(traceID string) *TraceContext {
-	/* lock mutex */
-	/* defer unlock mutex */
+	tc.mutex.RLock()
+	defer tc.mutex.RUnlock()
 	
-	trace, exists := /* get trace from traces map */
+	trace, exists := tc.traces[traceID]
 	if !exists {
 		return nil
 	}
@@ -173,19 +208,19 @@ func (tc *TraceCollector) GetTrace(traceID string) *TraceContext {
 	return trace
 }
 
-// TODO: Generate unique ID
+// Generate unique ID
 func generateID() string {
-	return /* generate random ID string */
+	return strconv.FormatInt(time.Now().UnixNano(), 16) + strconv.Itoa(rand.Intn(1000))
 }
 
-// TODO: Add tags to span/trace
+// Add tags to span/trace
 func addTags(existing map[string]string, new map[string]string) map[string]string {
 	if existing == nil {
 		existing = make(map[string]string)
 	}
 	
 	for k, v := range new {
-		/* add key-value to existing map */
+		existing[k] = v
 	}
 	
 	return existing
@@ -198,45 +233,45 @@ func handleOrderRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	
-	// TODO: Start main trace for order processing
-	trace := /* start trace with "process_order" operation */
+	// Start main trace for order processing
+	trace := collector.StartTrace("process_order")
 	defer func() {
-		/* finish trace with "success" status */
+		collector.FinishTrace(trace.TraceID, "success")
 	}()
 	
 	// Simulate order processing workflow with multiple services
 	orderID := fmt.Sprintf("order_%d", rand.Intn(10000))
 	
-	// TODO: Call each service with tracing
-	if !/* call validate order with trace context */ {
-		/* finish trace with "error" status */
+	// Call each service with tracing
+	if !validateOrder(trace.TraceID, trace.SpanID, orderID) {
+		collector.FinishTrace(trace.TraceID, "error")
 		w.WriteHeader(http.StatusBadRequest)
 		fmt.Fprint(w, "Order validation failed")
 		return
 	}
 	
-	if !/* call reserve inventory with trace context */ {
-		/* finish trace with "error" status */
+	if !reserveInventory(trace.TraceID, trace.SpanID, orderID) {
+		collector.FinishTrace(trace.TraceID, "error")
 		w.WriteHeader(http.StatusConflict)
 		fmt.Fprint(w, "Inventory reservation failed")
 		return
 	}
 	
-	if !/* call process payment with trace context */ {
-		/* finish trace with "error" status */
+	if !processPayment(trace.TraceID, trace.SpanID, orderID) {
+		collector.FinishTrace(trace.TraceID, "error")
 		w.WriteHeader(http.StatusPaymentRequired)
 		fmt.Fprint(w, "Payment processing failed")
 		return
 	}
 	
-	if !/* call ship order with trace context */ {
-		/* finish trace with "error" status */
+	if !shipOrder(trace.TraceID, trace.SpanID, orderID) {
+		collector.FinishTrace(trace.TraceID, "error")
 		w.WriteHeader(http.StatusInternalServerError)
 		fmt.Fprint(w, "Shipping failed")
 		return
 	}
 	
-	// TODO: Return success response
+	// Return success response
 	w.Header().Set("Content-Type", "application/json")
 	response := map[string]interface{}{
 		"order_id": orderID,
@@ -246,17 +281,21 @@ func handleOrderRequest(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(response)
 }
 
-// TODO: Validate order service call
+// Validate order service call
 func validateOrder(traceID, parentSpanID, orderID string) bool {
-	span := /* start span with "validate_order" operation */
+	span := collector.StartSpan(traceID, parentSpanID, "validate_order")
 	defer func() {
-		/* finish span with appropriate status */
+		if r := recover(); r != nil {
+			collector.FinishSpan(traceID, span.SpanID, "error", map[string]string{
+				"error": fmt.Sprintf("%v", r),
+			})
+		}
 	}()
 	
 	// Simulate validation logic
 	time.Sleep(time.Duration(rand.Intn(50)) * time.Millisecond)
 	
-	// TODO: Add tags to span
+	// Add tags to span
 	tags := map[string]string{
 		"order_id": orderID,
 		"service":  "validation",
@@ -264,19 +303,25 @@ func validateOrder(traceID, parentSpanID, orderID string) bool {
 	
 	// Simulate 10% failure rate
 	if rand.Float32() < 0.1 {
-		/* finish span with "error" status and error tags */
+		tags["error"] = "validation_failed"
+		collector.FinishSpan(traceID, span.SpanID, "error", tags)
 		return false
 	}
 	
-	/* finish span with "success" status and success tags */
+	tags["result"] = "valid"
+	collector.FinishSpan(traceID, span.SpanID, "success", tags)
 	return true
 }
 
-// TODO: Reserve inventory service call
+// Reserve inventory service call
 func reserveInventory(traceID, parentSpanID, orderID string) bool {
-	span := /* start span with "reserve_inventory" operation */
+	span := collector.StartSpan(traceID, parentSpanID, "reserve_inventory")
 	defer func() {
-		/* finish span with appropriate status */
+		if r := recover(); r != nil {
+			collector.FinishSpan(traceID, span.SpanID, "error", map[string]string{
+				"error": fmt.Sprintf("%v", r),
+			})
+		}
 	}()
 	
 	time.Sleep(time.Duration(rand.Intn(100)) * time.Millisecond)
@@ -288,19 +333,25 @@ func reserveInventory(traceID, parentSpanID, orderID string) bool {
 	
 	// Simulate 15% failure rate
 	if rand.Float32() < 0.15 {
-		/* finish span with "error" status and error tags */
+		tags["error"] = "insufficient_inventory"
+		collector.FinishSpan(traceID, span.SpanID, "error", tags)
 		return false
 	}
 	
-	/* finish span with "success" status and success tags */
+	tags["result"] = "reserved"
+	collector.FinishSpan(traceID, span.SpanID, "success", tags)
 	return true
 }
 
-// TODO: Process payment service call
+// Process payment service call
 func processPayment(traceID, parentSpanID, orderID string) bool {
-	span := /* start span with "process_payment" operation */
+	span := collector.StartSpan(traceID, parentSpanID, "process_payment")
 	defer func() {
-		/* finish span with appropriate status */
+		if r := recover(); r != nil {
+			collector.FinishSpan(traceID, span.SpanID, "error", map[string]string{
+				"error": fmt.Sprintf("%v", r),
+			})
+		}
 	}()
 	
 	time.Sleep(time.Duration(rand.Intn(200)) * time.Millisecond)
@@ -312,19 +363,25 @@ func processPayment(traceID, parentSpanID, orderID string) bool {
 	
 	// Simulate 20% failure rate
 	if rand.Float32() < 0.2 {
-		/* finish span with "error" status and error tags */
+		tags["error"] = "payment_declined"
+		collector.FinishSpan(traceID, span.SpanID, "error", tags)
 		return false
 	}
 	
-	/* finish span with "success" status and success tags */
+	tags["result"] = "processed"
+	collector.FinishSpan(traceID, span.SpanID, "success", tags)
 	return true
 }
 
-// TODO: Ship order service call
+// Ship order service call
 func shipOrder(traceID, parentSpanID, orderID string) bool {
-	span := /* start span with "ship_order" operation */
+	span := collector.StartSpan(traceID, parentSpanID, "ship_order")
 	defer func() {
-		/* finish span with appropriate status */
+		if r := recover(); r != nil {
+			collector.FinishSpan(traceID, span.SpanID, "error", map[string]string{
+				"error": fmt.Sprintf("%v", r),
+			})
+		}
 	}()
 	
 	time.Sleep(time.Duration(rand.Intn(150)) * time.Millisecond)
@@ -336,11 +393,13 @@ func shipOrder(traceID, parentSpanID, orderID string) bool {
 	
 	// Simulate 5% failure rate
 	if rand.Float32() < 0.05 {
-		/* finish span with "error" status and error tags */
+		tags["error"] = "shipping_unavailable"
+		collector.FinishSpan(traceID, span.SpanID, "error", tags)
 		return false
 	}
 	
-	/* finish span with "success" status and success tags */
+	tags["result"] = "shipped"
+	collector.FinishSpan(traceID, span.SpanID, "success", tags)
 	return true
 }
 

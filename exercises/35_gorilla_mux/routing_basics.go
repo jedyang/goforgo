@@ -1,11 +1,8 @@
-// routing_basics.go
+//go:build ignore
+// +build ignore
+
+// routing_basics.go - Solution
 // Learn HTTP routing with gorilla/mux - the powerful HTTP router for Go
-//
-// Gorilla Mux is a request router and dispatcher that matches incoming requests
-// to their respective handlers. It's known for its powerful URL matching capabilities
-// including variables, regular expressions, and methods.
-//
-// I AM NOT DONE YET!
 
 package main
 
@@ -19,26 +16,21 @@ import (
 
 func main() {
 	// Create a new mux router
-	// TODO: Create a new mux router using mux.NewRouter()
-	// router := ???
+	router := mux.NewRouter()
 
 	// Basic route handlers
 	router.HandleFunc("/", homeHandler)
 	router.HandleFunc("/about", aboutHandler)
 
 	// Method-specific routes
-	// TODO: Add a POST route for "/users" that calls createUserHandler
-	// router.HandleFunc(???, ???).Methods(???)
+	router.HandleFunc("/users", createUserHandler).Methods("POST")
 
 	// Route with URL variables
-	// TODO: Add a GET route for "/users/{id}" that calls getUserHandler
-	// The {id} part is a URL parameter that can be extracted in the handler
-	// router.HandleFunc(???, ???).Methods(???)
+	router.HandleFunc("/users/{id}", getUserHandler).Methods("GET")
 
 	// Start the server
 	fmt.Println("Server starting on :8080")
-	// TODO: Use http.ListenAndServe to start the server on port 8080 with the router
-	// log.Fatal(http.ListenAndServe(???, ???))
+	log.Fatal(http.ListenAndServe(":8080", router))
 }
 
 func homeHandler(w http.ResponseWriter, r *http.Request) {
@@ -50,17 +42,11 @@ func aboutHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func createUserHandler(w http.ResponseWriter, r *http.Request) {
-	// TODO: Write a response indicating user creation
-	// Example: "User created successfully!"
-	fmt.Fprintf(w, ???)
+	fmt.Fprintf(w, "User created successfully!\n")
 }
 
 func getUserHandler(w http.ResponseWriter, r *http.Request) {
-	// TODO: Extract the 'id' parameter from the URL using mux.Vars(r)
-	// vars := mux.Vars(r)
-	// userID := vars[???]
-	
-	// TODO: Write a response with the user ID
-	// Example format: "Getting user with ID: %s"
-	fmt.Fprintf(w, ???, ???)
+	vars := mux.Vars(r)
+	userID := vars["id"]
+	fmt.Fprintf(w, "Getting user with ID: %s\n", userID)
 }

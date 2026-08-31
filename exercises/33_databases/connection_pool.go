@@ -14,73 +14,80 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 )
 
-// TODO: Database stats structure
+// Database stats structure
 type DBStats struct {
-	/* define fields: OpenConnections, InUse, Idle, WaitCount, WaitDuration, MaxIdleClosed, MaxLifetimeClosed, MaxIdleTimeClosed */
+	OpenConnections     int
+	InUse               int
+	Idle                int
+	WaitCount           int64
+	WaitDuration        time.Duration
+	MaxIdleClosed       int64
+	MaxLifetimeClosed   int64
+	MaxIdleTimeClosed   int64
 }
 
 func main() {
 	fmt.Println("=== Database Connection Pooling ===")
 	
-	// TODO: Create database with connection pool configuration
-	db, err := /* call createDatabaseWithPool */
-	if /* check for error */ {
-		/* log fatal error */
+	// Create database with connection pool configuration
+	db, err := createDatabaseWithPool()
+	if err != nil {
+		log.Fatal("Failed to create database with pool:", err)
 	}
-	defer /* close database */
+	defer db.Close()
 	
-	// TODO: Initialize schema
-	if err := /* call initSchema with db */; err != nil {
-		/* log fatal error */
+	// Initialize schema
+	if err := initSchema(db); err != nil {
+		log.Fatal("Failed to initialize schema:", err)
 	}
 	
-	// TODO: Demonstrate concurrent database access
+	// Demonstrate concurrent database access
 	fmt.Println("1. Testing concurrent database access...")
-	/* call testConcurrentAccess with db */
+	testConcurrentAccess(db)
 	
-	// TODO: Monitor connection pool stats
+	// Monitor connection pool stats
 	fmt.Println("\n2. Connection pool statistics...")
-	/* call monitorConnectionPool with db */
+	monitorConnectionPool(db)
 	
-	// TODO: Test connection timeout scenarios
+	// Test connection timeout scenarios
 	fmt.Println("\n3. Testing connection timeouts...")
-	/* call testConnectionTimeouts with db */
+	testConnectionTimeouts(db)
 	
-	// TODO: Demonstrate prepared statement pooling
+	// Demonstrate prepared statement pooling
 	fmt.Println("\n4. Testing prepared statement pooling...")
-	/* call testPreparedStatementPool with db */
+	testPreparedStatementPool(db)
 	
 	fmt.Println("\nConnection pooling demo completed!")
 }
 
-// TODO: Create database with connection pool settings
+// Create database with connection pool settings
 func createDatabaseWithPool() (*sql.DB, error) {
-	// TODO: Open database connection
-	db, err := /* open sqlite3 connection to "pool_demo.db" */
-	if /* check for error */ {
+	// Open database connection
+	db, err := sql.Open("sqlite3", "pool_demo.db")
+	if err != nil {
 		return nil, err
 	}
 	
-	// TODO: Configure connection pool settings
-	/* set max open connections to 10 */
-	/* set max idle connections to 5 */
-	/* set connection max lifetime to 30 minutes */
-	/* set connection max idle time to 5 minutes */
+	// Configure connection pool settings
+	db.SetMaxOpenConns(10)                 // Maximum 10 open connections
+	db.SetMaxIdleConns(5)                  // Keep 5 idle connections
+	db.SetConnMaxLifetime(30 * time.Minute) // Close connections after 30 minutes
+	db.SetConnMaxIdleTime(5 * time.Minute)  // Close idle connections after 5 minutes
 	
-	// TODO: Verify database connectivity
-	ctx, cancel := /* create context with 5 second timeout */
-	defer /* cancel context */
+	// Verify database connectivity
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
 	
-	if err := /* ping database with context */; err != nil {
-		/* close database */
-		return nil, /* wrap error */
+	if err := db.PingContext(ctx); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 	
-	/* log successful connection with pool settings */
+	fmt.Println("Database connection pool configured: MaxOpen=10, MaxIdle=5")
 	return db, nil
 }
 
-// TODO: Initialize database schema
+// Initialize database schema
 func initSchema(db *sql.DB) error {
 	schema := `
 	CREATE TABLE IF NOT EXISTS tasks (
@@ -92,177 +99,177 @@ func initSchema(db *sql.DB) error {
 		updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 	)`
 	
-	/* execute schema creation */
-	if /* check for error */ {
-		return /* wrap error */
+	_, err := db.Exec(schema)
+	if err != nil {
+		return fmt.Errorf("failed to create schema: %w", err)
 	}
 	
 	fmt.Println("Schema initialized successfully")
 	return nil
 }
 
-// TODO: Test concurrent database access
+// Test concurrent database access
 func testConcurrentAccess(db *sql.DB) {
 	const numWorkers = 20
 	const tasksPerWorker = 10
 	
 	var wg sync.WaitGroup
 	
-	// TODO: Launch concurrent workers
+	// Launch concurrent workers
 	for i := 0; i < numWorkers; i++ {
-		/* increment wait group */
+		wg.Add(1)
 		go func(workerID int) {
-			defer /* decrement wait group */
+			defer wg.Done()
 			
-			// TODO: Each worker performs database operations
+			// Each worker performs database operations
 			for j := 0; j < tasksPerWorker; j++ {
-				// TODO: Insert task
-				err := /* call insertTask with db, workerID, and j */
-				if /* check for error */ {
-					/* log error with worker and task info */
+				// Insert task
+				err := insertTask(db, workerID, j)
+				if err != nil {
+					log.Printf("Worker %d failed to insert task %d: %v", workerID, j, err)
 					continue
 				}
 				
-				// TODO: Query tasks
-				count, err := /* call countTasks with db */
-				if /* check for error */ {
-					/* log error */
-				} else {
-					/* log current task count occasionally (when j % 5 == 0) */
+				// Query tasks
+				count, err := countTasks(db)
+				if err != nil {
+					log.Printf("Worker %d failed to count tasks: %v", workerID, err)
+				} else if j%5 == 0 {
+					fmt.Printf("Worker %d: Current task count: %d\n", workerID, count)
 				}
 				
-				// TODO: Small delay to simulate work
-				/* sleep for 10 milliseconds */
+				// Small delay to simulate work
+				time.Sleep(10 * time.Millisecond)
 			}
 			
-			/* log worker completion */
+			fmt.Printf("Worker %d completed\n", workerID)
 		}(i)
 	}
 	
-	// TODO: Wait for all workers and print stats
-	/* wait for all workers to complete */
-	/* call printConnectionStats with db */
+	// Wait for all workers and print stats
+	wg.Wait()
+	printConnectionStats(db)
 }
 
-// TODO: Insert a task into database
+// Insert a task into database
 func insertTask(db *sql.DB, workerID, taskNum int) error {
-	ctx, cancel := /* create context with 2 second timeout */
-	defer /* cancel context */
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
 	
 	query := `INSERT INTO tasks (title, description) VALUES (?, ?)`
-	title := /* format title as "Worker %d Task %d" */
-	description := /* format description as "Task created by worker %d (task #%d)" */
+	title := fmt.Sprintf("Worker %d Task %d", workerID, taskNum)
+	description := fmt.Sprintf("Task created by worker %d (task #%d)", workerID, taskNum)
 	
-	/* execute query with context */
-	if /* check for error */ {
-		return /* wrap error */
+	_, err := db.ExecContext(ctx, query, title, description)
+	if err != nil {
+		return fmt.Errorf("failed to insert task: %w", err)
 	}
 	
 	return nil
 }
 
-// TODO: Count total tasks
+// Count total tasks
 func countTasks(db *sql.DB) (int, error) {
-	ctx, cancel := /* create context with 1 second timeout */
-	defer /* cancel context */
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	defer cancel()
 	
 	var count int
 	query := `SELECT COUNT(*) FROM tasks`
 	
-	err := /* query single row with context */
-	if /* check for error */ {
-		return 0, /* wrap error */
+	err := db.QueryRowContext(ctx, query).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("failed to count tasks: %w", err)
 	}
 	
 	return count, nil
 }
 
-// TODO: Monitor connection pool statistics
+// Monitor connection pool statistics
 func monitorConnectionPool(db *sql.DB) {
-	// TODO: Monitor for 10 seconds, printing stats every 2 seconds
-	ticker := /* create ticker for 2 seconds */
-	defer /* stop ticker */
+	// Monitor for 10 seconds, printing stats every 2 seconds
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
 	
-	timeout := /* create timer for 10 seconds */
-	defer /* stop timer */
+	timeout := time.NewTimer(10 * time.Second)
+	defer timeout.Stop()
 	
 	for {
 		select {
-		case /* receive from ticker */:
-			/* call printConnectionStats with db */
-		case /* receive from timeout */:
+		case <-ticker.C:
+			printConnectionStats(db)
+		case <-timeout.C:
 			fmt.Println("Monitoring completed")
 			return
 		}
 	}
 }
 
-// TODO: Print connection pool statistics
+// Print connection pool statistics
 func printConnectionStats(db *sql.DB) {
-	stats := /* get database stats */
+	stats := db.Stats()
 	
 	fmt.Printf("Connection Pool Stats: Open=%d, InUse=%d, Idle=%d, Wait=%d, WaitDuration=%v\n",
-		/* print stats fields */)
+		stats.OpenConnections, stats.InUse, stats.Idle, stats.WaitCount, stats.WaitDuration)
 }
 
-// TODO: Test connection timeout scenarios
+// Test connection timeout scenarios
 func testConnectionTimeouts(db *sql.DB) {
-	// TODO: Create very short timeout context
-	ctx, cancel := /* create context with 1 millisecond timeout */
-	defer /* cancel context */
+	// Create very short timeout context
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Millisecond)
+	defer cancel()
 	
-	// TODO: Try to execute query with short timeout (should fail)
+	// Try to execute query with short timeout (should fail)
 	var count int
-	err := /* query with very short timeout context */
-	if /* check for error */ {
-		/* log expected timeout error */
+	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM tasks`).Scan(&count)
+	if err != nil {
+		fmt.Printf("Expected timeout error: %v\n", err)
 	} else {
-		/* log unexpected success */
+		fmt.Printf("Unexpected success with very short timeout: count=%d\n", count)
 	}
 	
-	// TODO: Test with reasonable timeout
-	ctx2, cancel2 := /* create context with 5 second timeout */
-	defer /* cancel context */
+	// Test with reasonable timeout
+	ctx2, cancel2 := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel2()
 	
-	err = /* query with reasonable timeout */
-	if /* check for error */ {
-		/* log unexpected error */
+	err = db.QueryRowContext(ctx2, `SELECT COUNT(*) FROM tasks`).Scan(&count)
+	if err != nil {
+		fmt.Printf("Unexpected error with reasonable timeout: %v\n", err)
 	} else {
-		/* log successful query with timeout */
+		fmt.Printf("Successful query with timeout: count=%d\n", count)
 	}
 }
 
-// TODO: Test prepared statement pooling
+// Test prepared statement pooling
 func testPreparedStatementPool(db *sql.DB) {
-	// TODO: Prepare statement for reuse
-	stmt, err := /* prepare insert statement */
-	if /* check for error */ {
-		/* log error and return */
+	// Prepare statement for reuse
+	stmt, err := db.Prepare(`INSERT INTO tasks (title, description) VALUES (?, ?)`)
+	if err != nil {
+		log.Printf("Failed to prepare statement: %v", err)
 		return
 	}
-	defer /* close statement */
+	defer stmt.Close()
 	
-	// TODO: Use prepared statement multiple times
+	// Use prepared statement multiple times
 	for i := 0; i < 5; i++ {
-		title := /* format title as "Prepared Statement Task %d" */
-		description := /* format description as "Task #%d using prepared statement" */
+		title := fmt.Sprintf("Prepared Statement Task %d", i)
+		description := fmt.Sprintf("Task #%d using prepared statement", i)
 		
-		/* execute prepared statement */
-		if /* check for error */ {
-			/* log error with task number */
+		_, err := stmt.Exec(title, description)
+		if err != nil {
+			log.Printf("Failed to execute prepared statement for task %d: %v", i, err)
 		} else {
-			/* log successful execution */
+			fmt.Printf("Successfully executed prepared statement for task %d\n", i)
 		}
 	}
 	
-	/* log prepared statement demo completion */
+	fmt.Println("Prepared statement pooling demo completed")
 }
 
-// TODO: Cleanup database for demo
+// Cleanup database for demo
 func cleanupDatabase(db *sql.DB) error {
-	/* execute delete all tasks */
-	if /* check for error */ {
-		return /* wrap error */
+	_, err := db.Exec(`DELETE FROM tasks`)
+	if err != nil {
+		return fmt.Errorf("failed to cleanup database: %w", err)
 	}
 	
 	fmt.Println("Database cleaned up")

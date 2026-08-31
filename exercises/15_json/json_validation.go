@@ -1,4 +1,7 @@
-// json_validation.go
+//go:build ignore
+// +build ignore
+
+// json_validation.go - SOLUTION
 // Learn JSON validation and schema enforcement
 
 package main
@@ -6,7 +9,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"reflect"
 	"strings"
 )
 
@@ -23,7 +25,7 @@ type Product struct {
 func main() {
 	fmt.Println("=== JSON Validation ===")
 	
-	// TODO: Test valid JSON
+	// Test valid JSON
 	validJSON := `{
 		"id": 1,
 		"name": "Laptop Computer",
@@ -37,15 +39,15 @@ func main() {
 	fmt.Println("Testing valid JSON:")
 	var validProduct Product
 	
-	// TODO: Unmarshal and validate
-	err := /* unmarshal validJSON into validProduct */
+	// Unmarshal and validate
+	err := json.Unmarshal([]byte(validJSON), &validProduct)
 	if err != nil {
 		fmt.Printf("JSON parsing error: %v\n", err)
 	} else {
 		fmt.Printf("Parsed product: %+v\n", validProduct)
 		
-		// TODO: Validate the product
-		if /* validate validProduct */ {
+		// Validate the product
+		if validateProduct(validProduct) {
 			fmt.Println("✓ Product is valid")
 		} else {
 			fmt.Println("✗ Product validation failed")
@@ -54,7 +56,7 @@ func main() {
 	
 	fmt.Println("\n=== Invalid JSON Testing ===")
 	
-	// TODO: Test various invalid JSON scenarios
+	// Test various invalid JSON scenarios
 	invalidJSONs := map[string]string{
 		"missing_required": `{
 			"name": "Test Product",
@@ -93,14 +95,14 @@ func main() {
 		fmt.Printf("\nTesting %s:\n", testName)
 		
 		var product Product
-		err := /* unmarshal invalidJSON */
+		err := json.Unmarshal([]byte(invalidJSON), &product)
 		if err != nil {
 			fmt.Printf("JSON parsing error: %v\n", err)
 			continue
 		}
 		
-		// TODO: Validate and show specific errors
-		errors := /* validate product and get errors */
+		// Validate and show specific errors
+		errors := validateProductWithErrors(product)
 		if len(errors) > 0 {
 			fmt.Printf("✗ Validation errors:\n")
 			for _, errMsg := range errors {
@@ -113,7 +115,7 @@ func main() {
 	
 	fmt.Println("\n=== JSON Schema Validation ===")
 	
-	// TODO: Define expected JSON structure
+	// Define expected JSON structure
 	expectedSchema := map[string]interface{}{
 		"id":          "number",
 		"name":        "string",
@@ -124,7 +126,7 @@ func main() {
 		"description": "string",
 	}
 	
-	// TODO: Test JSON against schema
+	// Test JSON against schema
 	testJSON := `{
 		"id": "not-a-number",
 		"name": 123,
@@ -136,7 +138,7 @@ func main() {
 	}`
 	
 	fmt.Println("Testing JSON against schema:")
-	schemaErrors := /* validate JSON against schema */
+	schemaErrors := validateJSONSchema(testJSON, expectedSchema)
 	
 	if len(schemaErrors) > 0 {
 		fmt.Println("✗ Schema validation errors:")
@@ -149,7 +151,7 @@ func main() {
 	
 	fmt.Println("\n=== Custom Validation Rules ===")
 	
-	// TODO: Implement custom validation logic
+	// Implement custom validation logic
 	customProduct := Product{
 		ID:       1,
 		Name:     "Custom Product",
@@ -159,8 +161,8 @@ func main() {
 		InStock:  true,
 	}
 	
-	// TODO: Apply business logic validation
-	businessErrors := /* apply custom business rules */
+	// Apply business logic validation
+	businessErrors := validateBusinessRules(customProduct)
 	
 	fmt.Printf("Product: %+v\n", customProduct)
 	if len(businessErrors) > 0 {
@@ -173,21 +175,58 @@ func main() {
 	}
 }
 
-// TODO: Implement validation functions
+// Implement validation functions
 func validateProduct(p Product) bool {
-	// Basic validation logic
-	return /* implement validation */
+	errors := validateProductWithErrors(p)
+	return len(errors) == 0
 }
 
 func validateProductWithErrors(p Product) []string {
 	var errors []string
 	
-	// TODO: Check required fields and constraints
-	// Check ID
-	// Check Name
-	// Check Price
-	// Check Category
-	// Check Tags
+	// Check required fields and constraints
+	if p.ID <= 0 {
+		errors = append(errors, "ID must be greater than 0")
+	}
+	
+	if len(strings.TrimSpace(p.Name)) < 3 {
+		errors = append(errors, "Name must be at least 3 characters")
+	}
+	
+	if len(p.Name) > 100 {
+		errors = append(errors, "Name must be at most 100 characters")
+	}
+	
+	if p.Price < 0 {
+		errors = append(errors, "Price must be non-negative")
+	}
+	
+	validCategories := []string{"electronics", "books", "clothing"}
+	validCategory := false
+	for _, cat := range validCategories {
+		if p.Category == cat {
+			validCategory = true
+			break
+		}
+	}
+	if !validCategory {
+		errors = append(errors, "Category must be one of: electronics, books, clothing")
+	}
+	
+	if len(p.Tags) == 0 {
+		errors = append(errors, "At least one tag is required")
+	}
+	
+	for _, tag := range p.Tags {
+		if len(strings.TrimSpace(tag)) == 0 {
+			errors = append(errors, "Tags cannot be empty")
+			break
+		}
+	}
+	
+	if p.Description != nil && len(*p.Description) > 500 {
+		errors = append(errors, "Description must be at most 500 characters")
+	}
 	
 	return errors
 }
@@ -195,7 +234,7 @@ func validateProductWithErrors(p Product) []string {
 func validateJSONSchema(jsonStr string, schema map[string]interface{}) []string {
 	var errors []string
 	
-	// TODO: Parse JSON and check types against schema
+	// Parse JSON and check types against schema
 	var data map[string]interface{}
 	err := json.Unmarshal([]byte(jsonStr), &data)
 	if err != nil {
@@ -203,9 +242,14 @@ func validateJSONSchema(jsonStr string, schema map[string]interface{}) []string 
 		return errors
 	}
 	
-	// TODO: Check each field against expected type
+	// Check each field against expected type
 	for field, expectedType := range schema {
-		// Validate field type
+		if value, exists := data[field]; exists {
+			actualType := getJSONType(value)
+			if actualType != expectedType {
+				errors = append(errors, fmt.Sprintf("Field '%s' expected %s, got %s", field, expectedType, actualType))
+			}
+		}
 	}
 	
 	return errors
@@ -214,16 +258,24 @@ func validateJSONSchema(jsonStr string, schema map[string]interface{}) []string 
 func validateBusinessRules(p Product) []string {
 	var errors []string
 	
-	// TODO: Implement custom business logic
-	// Example: Electronics must be priced above $10
-	// Example: Books must have at least 2 tags
-	// Example: Clothing must have description
+	// Implement custom business logic
+	if p.Category == "electronics" && p.Price < 10.0 {
+		errors = append(errors, "Electronics must be priced above $10")
+	}
+	
+	if p.Category == "books" && len(p.Tags) < 2 {
+		errors = append(errors, "Books must have at least 2 tags")
+	}
+	
+	if p.Category == "clothing" && p.Description == nil {
+		errors = append(errors, "Clothing items must have a description")
+	}
 	
 	return errors
 }
 
 func getJSONType(value interface{}) string {
-	// TODO: Return JSON type name for interface{} value
+	// Return JSON type name for interface{} value
 	switch value.(type) {
 	case bool:
 		return "boolean"

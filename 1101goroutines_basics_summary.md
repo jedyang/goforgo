@@ -1,3 +1,9 @@
+---
+theme: default
+themeName: "默认主题"
+title: "1101goroutines_basics_summary"
+---
+
 # 11.1 Go Goroutine 基础 (Goroutines Basics)
 
 > Goroutine 是 Go 语言中最轻量级的并发执行单元，由 Go 运行时管理，比操作系统线程轻量得多。使用 `go` 关键字即可启动一个 goroutine。

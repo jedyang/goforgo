@@ -1,20 +1,5 @@
-// cpu_cache_sharing.go
-// Understand CPU cache effects and false sharing in concurrent Go programs.
-//
-// This exercise covers two critical performance mistakes:
-//
-// 1. Cache-unfriendly access patterns: Iterating over a 2D matrix in
-//    column-major order causes constant cache misses because each access
-//    jumps to a different cache line. Row-major order is cache-friendly
-//    because elements are contiguous in memory.
-//
-// 2. False sharing: When goroutines update adjacent fields in a struct,
-//    those fields likely share a CPU cache line (typically 64 bytes). Each
-//    write invalidates the other core's cache, causing massive slowdowns.
-//    Padding fields to separate cache lines eliminates this.
-//
-// Fix both problems so the program prints that the optimized versions
-// are faster than the naive ones.
+// cpu_cache_sharing.go - SOLUTION
+// Both cache-unfriendly traversal and false sharing are fixed.
 
 package main
 
@@ -28,7 +13,6 @@ import (
 const matrixSize = 4_096
 
 // sumMatrixColumnMajor iterates in column-major order (cache-unfriendly).
-// Each access jumps matrixSize elements forward in memory.
 func sumMatrixColumnMajor(matrix *[matrixSize][matrixSize]int64) int64 {
 	var total int64
 	for col := 0; col < matrixSize; col++ {
@@ -39,39 +23,31 @@ func sumMatrixColumnMajor(matrix *[matrixSize][matrixSize]int64) int64 {
 	return total
 }
 
-// sumMatrixRowMajor iterates in row-major order.
-// TODO: Fix this function to iterate in row-major order (cache-friendly).
-// Row-major means: iterate rows in the outer loop, columns in the inner loop.
-// This accesses memory sequentially, which is friendly to CPU cache prefetching.
+// sumMatrixRowMajor iterates in row-major order (cache-friendly).
+// Fixed: outer loop is rows, inner loop is columns, so memory access
+// is sequential and prefetcher-friendly.
 func sumMatrixRowMajor(matrix *[matrixSize][matrixSize]int64) int64 {
 	var total int64
-	// FIX: This is currently also column-major. Change the loop order
-	// so the outer loop iterates over rows and the inner loop over columns.
-	for col := 0; col < matrixSize; col++ {
-		for row := 0; row < matrixSize; row++ {
+	for row := 0; row < matrixSize; row++ {
+		for col := 0; col < matrixSize; col++ {
 			total += matrix[row][col]
 		}
 	}
 	return total
 }
 
-// NaiveCounters has two counters in adjacent memory locations.
-// When two goroutines update these concurrently, they share a cache line,
-// causing false sharing and severe performance degradation.
+// NaiveCounters has two counters sharing a cache line.
 type NaiveCounters struct {
 	CounterA int64
 	CounterB int64
 }
 
 // PaddedCounters separates counters onto different cache lines.
-// TODO: Add padding between CounterA and CounterB so they live on
-// separate cache lines. A cache line is typically 64 bytes.
-// An int64 is 8 bytes, so you need padding of [56]byte (or use [64]byte
-// alignment) between the two counters.
+// Fixed: 56 bytes of padding after CounterA ensures CounterB starts
+// on a new 64-byte cache line boundary.
 type PaddedCounters struct {
-	// FIX: Add a padding field after CounterA to push CounterB to a
-	// different cache line. Use a [56]byte array as padding.
 	CounterA int64
+	_pad     [56]byte
 	CounterB int64
 }
 

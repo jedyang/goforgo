@@ -1,4 +1,4 @@
-// digital_signatures.go
+// digital_signatures.go - SOLUTION
 // Learn RSA and ECDSA digital signatures for authentication and non-repudiation
 
 package main
@@ -11,6 +11,7 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"fmt"
+	"time"
 )
 
 func main() {
@@ -18,26 +19,26 @@ func main() {
 	
 	fmt.Println("\n=== RSA Digital Signatures ===")
 	
-	// TODO: Generate RSA key pair
-	privateKey, err := /* generate RSA private key (2048 bits) */
+	// Generate RSA key pair
+	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		fmt.Printf("Error generating RSA key: %v\n", err)
 		return
 	}
 	
-	publicKey := /* get public key from private key */
+	publicKey := &privateKey.PublicKey
 	
 	fmt.Printf("Generated RSA key pair (size: %d bits)\n", privateKey.Size()*8)
 	
-	// TODO: Message to sign
+	// Message to sign
 	message := []byte("This is a message to be digitally signed")
 	fmt.Printf("Original message: %s\n", message)
 	
-	// TODO: Create message hash
-	hash := /* create SHA-256 hash of message */
+	// Create message hash
+	hash := sha256.Sum256(message)
 	
-	// TODO: Sign the hash using RSA private key
-	signature, err := /* sign hash using RSA-PSS */
+	// Sign the hash using RSA private key
+	signature, err := rsa.SignPSS(rand.Reader, privateKey, crypto.SHA256, hash[:], nil)
 	if err != nil {
 		fmt.Printf("Error signing message: %v\n", err)
 		return
@@ -45,19 +46,19 @@ func main() {
 	
 	fmt.Printf("Signature created (length: %d bytes)\n", len(signature))
 	
-	// TODO: Verify the signature using RSA public key
-	err = /* verify signature using RSA-PSS */
+	// Verify the signature using RSA public key
+	err = rsa.VerifyPSS(publicKey, crypto.SHA256, hash[:], signature, nil)
 	if err != nil {
 		fmt.Printf("❌ Signature verification failed: %v\n", err)
 	} else {
 		fmt.Println("✅ RSA signature verification successful")
 	}
 	
-	// TODO: Test with tampered message
+	// Test with tampered message
 	tamperedMessage := []byte("This is a TAMPERED message to be digitally signed")
-	tamperedHash := /* create SHA-256 hash of tampered message */
+	tamperedHash := sha256.Sum256(tamperedMessage)
 	
-	err = /* verify original signature against tampered hash */
+	err = rsa.VerifyPSS(publicKey, crypto.SHA256, tamperedHash[:], signature, nil)
 	if err != nil {
 		fmt.Println("✅ Tampered message correctly rejected")
 	} else {
@@ -66,23 +67,23 @@ func main() {
 	
 	fmt.Println("\n=== ECDSA Digital Signatures ===")
 	
-	// TODO: Generate ECDSA key pair using P-256 curve
-	ecPrivateKey, err := /* generate ECDSA private key */
+	// Generate ECDSA key pair using P-256 curve
+	ecPrivateKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		fmt.Printf("Error generating ECDSA key: %v\n", err)
 		return
 	}
 	
-	ecPublicKey := /* get public key from private key */
+	ecPublicKey := &ecPrivateKey.PublicKey
 	
 	fmt.Printf("Generated ECDSA key pair (curve: %s)\n", ecPrivateKey.Curve.Params().Name)
 	
-	// TODO: Sign message with ECDSA
+	// Sign message with ECDSA
 	ecMessage := []byte("ECDSA message for signing")
-	ecHash := /* create SHA-256 hash of message */
+	ecHash := sha256.Sum256(ecMessage)
 	
-	// TODO: Sign the hash using ECDSA
-	r, s, err := /* sign hash using ECDSA */
+	// Sign the hash using ECDSA
+	r, s, err := ecdsa.Sign(rand.Reader, ecPrivateKey, ecHash[:])
 	if err != nil {
 		fmt.Printf("Error signing with ECDSA: %v\n", err)
 		return
@@ -91,19 +92,19 @@ func main() {
 	fmt.Printf("ECDSA signature created (r: %d bytes, s: %d bytes)\n", 
 		len(r.Bytes()), len(s.Bytes()))
 	
-	// TODO: Verify ECDSA signature
-	valid := /* verify ECDSA signature */
+	// Verify ECDSA signature
+	valid := ecdsa.Verify(ecPublicKey, ecHash[:], r, s)
 	if valid {
 		fmt.Println("✅ ECDSA signature verification successful")
 	} else {
 		fmt.Println("❌ ECDSA signature verification failed")
 	}
 	
-	// TODO: Test ECDSA with tampered message
+	// Test ECDSA with tampered message
 	ecTamperedMessage := []byte("ECDSA TAMPERED message for signing")
-	ecTamperedHash := /* create SHA-256 hash of tampered message */
+	ecTamperedHash := sha256.Sum256(ecTamperedMessage)
 	
-	valid = /* verify original signature against tampered hash */
+	valid = ecdsa.Verify(ecPublicKey, ecTamperedHash[:], r, s)
 	if !valid {
 		fmt.Println("✅ ECDSA tampered message correctly rejected")
 	} else {
@@ -112,23 +113,23 @@ func main() {
 	
 	fmt.Println("\n=== Digital Signature Comparison ===")
 	
-	// TODO: Compare RSA vs ECDSA performance and signature sizes
+	// Compare RSA vs ECDSA performance and signature sizes
 	testMessage := []byte("Performance test message for signature comparison")
-	testHash := /* create SHA-256 hash */
+	testHash := sha256.Sum256(testMessage)
 	
-	// TODO: Time RSA signing
-	startTime := /* get current time */
-	rsaSignature, _ := /* sign with RSA */
-	rsaSignTime := /* calculate elapsed time */
+	// Time RSA signing
+	startTime := time.Now()
+	rsaSignature, _ := rsa.SignPSS(rand.Reader, privateKey, crypto.SHA256, testHash[:], nil)
+	rsaSignTime := time.Since(startTime)
 	
-	// TODO: Time ECDSA signing  
-	startTime = /* get current time */
-	ecR, ecS, _ := /* sign with ECDSA */
-	ecSignTime := /* calculate elapsed time */
+	// Time ECDSA signing  
+	startTime = time.Now()
+	ecR, ecS, _ := ecdsa.Sign(rand.Reader, ecPrivateKey, testHash[:])
+	ecSignTime := time.Since(startTime)
 	
-	// TODO: Calculate signature sizes
+	// Calculate signature sizes
 	rsaSignatureSize := len(rsaSignature)
-	ecSignatureSize := /* calculate combined size of r and s */
+	ecSignatureSize := len(ecR.Bytes()) + len(ecS.Bytes())
 	
 	fmt.Printf("Performance Comparison:\n")
 	fmt.Printf("  RSA Signing Time: %v\n", rsaSignTime)
@@ -136,21 +137,21 @@ func main() {
 	fmt.Printf("  RSA Signature Size: %d bytes\n", rsaSignatureSize)
 	fmt.Printf("  ECDSA Signature Size: %d bytes\n", ecSignatureSize)
 	
-	// TODO: Time verification
-	startTime = /* get current time */
-	/* verify RSA signature */
-	rsaVerifyTime := /* calculate elapsed time */
+	// Time verification
+	startTime = time.Now()
+	rsa.VerifyPSS(publicKey, crypto.SHA256, testHash[:], rsaSignature, nil)
+	rsaVerifyTime := time.Since(startTime)
 	
-	startTime = /* get current time */
-	/* verify ECDSA signature */
-	ecVerifyTime := /* calculate elapsed time */
+	startTime = time.Now()
+	ecdsa.Verify(ecPublicKey, testHash[:], ecR, ecS)
+	ecVerifyTime := time.Since(startTime)
 	
 	fmt.Printf("  RSA Verification Time: %v\n", rsaVerifyTime)
 	fmt.Printf("  ECDSA Verification Time: %v\n", ecVerifyTime)
 	
 	fmt.Println("\n=== Document Signing Simulation ===")
 	
-	// TODO: Simulate signing a document with metadata
+	// Simulate signing a document with metadata
 	document := struct {
 		Content   string
 		Author    string
@@ -163,9 +164,10 @@ func main() {
 		Version:   1,
 	}
 	
-	// TODO: Create document hash for signing
-	documentData := /* format document as string for hashing */
-	documentHash := /* create SHA-256 hash */
+	// Create document hash for signing
+	documentData := fmt.Sprintf("Content:%s|Author:%s|Timestamp:%s|Version:%d",
+		document.Content, document.Author, document.Timestamp, document.Version)
+	documentHash := sha256.Sum256([]byte(documentData))
 	
 	fmt.Printf("Document to sign:\n")
 	fmt.Printf("  Author: %s\n", document.Author)
@@ -173,8 +175,8 @@ func main() {
 	fmt.Printf("  Version: %d\n", document.Version)
 	fmt.Printf("  Content: %s\n", document.Content)
 	
-	// TODO: Sign document with RSA
-	docSignature, err := /* sign document hash */
+	// Sign document with RSA
+	docSignature, err := rsa.SignPSS(rand.Reader, privateKey, crypto.SHA256, documentHash[:], nil)
 	if err != nil {
 		fmt.Printf("Error signing document: %v\n", err)
 		return
@@ -182,8 +184,8 @@ func main() {
 	
 	fmt.Printf("Document signed successfully\n")
 	
-	// TODO: Verify document signature
-	err = /* verify document signature */
+	// Verify document signature
+	err = rsa.VerifyPSS(publicKey, crypto.SHA256, documentHash[:], docSignature, nil)
 	if err != nil {
 		fmt.Printf("❌ Document signature verification failed: %v\n", err)
 	} else {

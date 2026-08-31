@@ -1,13 +1,10 @@
 // test_utilities_test.go
-// Mistakes #88, #90, #91: Fix these tests!
+// Solution for Mistakes #88, #90, #91
 //
-// Problems to fix:
-// 1. HTTP tests don't use httptest (Mistake #88)
-//    Use httptest.NewRecorder and http.NewRequest to properly test handlers
-// 2. Helper functions don't call t.Helper() (Mistake #90)
-//    Error messages point to the helper instead of the calling test
-// 3. Tests use defer instead of t.Cleanup for resource cleanup (Mistake #91)
-//    t.Cleanup is tied to the test lifecycle and runs even on panic
+// Fixed:
+// 1. HTTP tests use httptest.NewRecorder and http.NewRequest (Mistake #88)
+// 2. Helper functions call t.Helper() for accurate error reporting (Mistake #90)
+// 3. Resource cleanup uses t.Cleanup instead of defer (Mistake #91)
 
 package main
 
@@ -20,19 +17,23 @@ import (
 	"testing"
 )
 
-// BUG #1 (Mistake #90): This helper function doesn't call t.Helper().
-// When it fails, the error points to this function instead of the
-// calling test. Add t.Helper() as the first line.
+// FIXED: t.Helper() added so error messages point to the calling test.
 func assertStatusCode(t *testing.T, got, want int) {
-	// TODO: Add t.Helper() here so error messages point to the caller
+	t.Helper()
 	if got != want {
 		t.Errorf("status code = %d, want %d", got, want)
 	}
 }
 
-// BUG #2 (Mistake #90): Same issue - no t.Helper() call.
+// FIXED: t.Helper() added.
 func assertContains(t *testing.T, body, substr string) {
-	// TODO: Add t.Helper() here
+	t.Helper()
+	if len(body) == 0 || len(substr) == 0 {
+		if substr != "" {
+			t.Errorf("body is empty, expected to contain %q", substr)
+		}
+		return
+	}
 	for i := 0; i <= len(body)-len(substr); i++ {
 		if body[i:i+len(substr)] == substr {
 			return
@@ -41,9 +42,8 @@ func assertContains(t *testing.T, body, substr string) {
 	t.Errorf("body %q does not contain %q", body, substr)
 }
 
-// BUG #3 (Mistake #88): This test doesn't use httptest properly.
-// It creates a recorder and request but has the wrong expected value.
-// Fix the assertion to match the actual JSON output from the handler.
+// FIXED: Uses httptest.NewRecorder and http.NewRequest to properly
+// test the HTTP handler including status codes, headers, and body.
 func TestHealthHandler(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/health", nil)
@@ -52,55 +52,95 @@ func TestHealthHandler(t *testing.T) {
 
 	assertStatusCode(t, rec.Code, http.StatusOK)
 
+	// Verify Content-Type header
+	contentType := rec.Header().Get("Content-Type")
+	if contentType != "application/json" {
+		t.Errorf("Content-Type = %q, want %q", contentType, "application/json")
+	}
+
+	// Verify response body
 	body, _ := io.ReadAll(rec.Body)
-	// BUG: Comparing against wrong expected value - json.Encoder adds a newline
-	expected := `{"status":"ok"}`
-	if string(body) != expected {
-		t.Errorf("body = %q, want %q", string(body), expected)
-	}
+	assertContains(t, string(body), `"status":"ok"`)
 }
 
-// BUG #4 (Mistake #88): UserHandler test is incomplete.
-// It only tests the success case. Add subtests for missing id
-// and invalid id parameters.
+// FIXED: Uses httptest for both success and error cases.
 func TestUserHandler(t *testing.T) {
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/user?id=1", nil)
+	t.Run("valid id", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/user?id=1", nil)
 
-	UserHandler(rec, req)
+		UserHandler(rec, req)
 
-	assertStatusCode(t, rec.Code, http.StatusOK)
+		assertStatusCode(t, rec.Code, http.StatusOK)
 
-	var user User
-	if err := json.NewDecoder(rec.Body).Decode(&user); err != nil {
-		t.Fatalf("failed to decode response: %v", err)
-	}
-	if user.ID != 1 {
-		t.Errorf("user.ID = %d, want 1", user.ID)
-	}
+		var user User
+		if err := json.NewDecoder(rec.Body).Decode(&user); err != nil {
+			t.Fatalf("failed to decode response: %v", err)
+		}
+		if user.ID != 1 {
+			t.Errorf("user.ID = %d, want 1", user.ID)
+		}
+		if user.Name != "Alice" {
+			t.Errorf("user.Name = %q, want %q", user.Name, "Alice")
+		}
+	})
 
-	// BUG: Missing tests for error cases (missing id, invalid id)
-	// TODO: Add t.Run subtests for "missing id" and "invalid id"
+	t.Run("missing id", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/user", nil)
+
+		UserHandler(rec, req)
+
+		assertStatusCode(t, rec.Code, http.StatusBadRequest)
+	})
+
+	t.Run("invalid id", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/user?id=abc", nil)
+
+		UserHandler(rec, req)
+
+		assertStatusCode(t, rec.Code, http.StatusBadRequest)
+	})
 }
 
-// BUG #5 (Mistake #88): GreetHandler test is missing entirely.
-// TODO: Write a proper test using httptest for both default and custom names.
+// FIXED: Uses httptest for handler testing.
 func TestGreetHandler(t *testing.T) {
-	// TODO: Implement this test using httptest.NewRecorder and httptest.NewRequest
-	// Test both: GET /greet (should return "Hello, World!")
-	// and: GET /greet?name=Gopher (should return "Hello, Gopher!")
-	t.Fatal("TODO: Implement TestGreetHandler using httptest")
+	t.Run("default name", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/greet", nil)
+
+		GreetHandler(rec, req)
+
+		assertStatusCode(t, rec.Code, http.StatusOK)
+		body, _ := io.ReadAll(rec.Body)
+		if string(body) != "Hello, World!" {
+			t.Errorf("body = %q, want %q", string(body), "Hello, World!")
+		}
+	})
+
+	t.Run("custom name", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/greet?name=Gopher", nil)
+
+		GreetHandler(rec, req)
+
+		assertStatusCode(t, rec.Code, http.StatusOK)
+		body, _ := io.ReadAll(rec.Body)
+		if string(body) != "Hello, Gopher!" {
+			t.Errorf("body = %q, want %q", string(body), "Hello, Gopher!")
+		}
+	})
 }
 
-// BUG #6 (Mistake #91): This test creates a temp file but uses defer
-// for cleanup instead of t.Cleanup.
+// FIXED: Uses t.Cleanup instead of defer for resource cleanup.
 func TestWriteAndReadFile(t *testing.T) {
 	path, err := WriteTempFile("hello world")
 	if err != nil {
 		t.Fatalf("WriteTempFile failed: %v", err)
 	}
-	// BUG: Using defer for cleanup instead of t.Cleanup
-	defer os.Remove(path)
+	// FIXED: t.Cleanup is tied to the test lifecycle and runs even on panic
+	t.Cleanup(func() { os.Remove(path) })
 
 	content, err := ReadFileContent(path)
 	if err != nil {
@@ -111,7 +151,7 @@ func TestWriteAndReadFile(t *testing.T) {
 	}
 }
 
-// BUG #7 (Mistake #91): Multiple temp files with defer in a loop.
+// FIXED: Uses t.Cleanup for each temp file in the loop.
 func TestMultipleFiles(t *testing.T) {
 	files := []struct {
 		content  string
@@ -126,8 +166,8 @@ func TestMultipleFiles(t *testing.T) {
 		if err != nil {
 			t.Fatalf("WriteTempFile failed: %v", err)
 		}
-		// BUG: Using defer in a loop - all cleanups happen at function exit
-		defer os.Remove(path)
+		// FIXED: t.Cleanup per iteration ensures each file gets cleaned up
+		t.Cleanup(func() { os.Remove(path) })
 
 		content, err := ReadFileContent(path)
 		if err != nil {

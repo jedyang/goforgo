@@ -10,11 +10,7 @@ import (
 
 // 100 Go Mistakes #80, #81: HTTP handler and client/server configuration mistakes
 //
-// This exercise covers two common HTTP mistakes:
-// 1. Missing return after http.Error() - execution continues, writing extra data
-// 2. Using default HTTP client (no timeout) and default server (no timeouts)
-//
-// We use httptest.NewRecorder to test handler behavior without starting a real server.
+// Solution: Always return after http.Error(), configure client/server timeouts.
 
 func main() {
 	fmt.Println("=== HTTP Mistakes ===")
@@ -34,30 +30,19 @@ func main() {
 
 // --- Mistake #80: Missing return after http.Error ---
 
-// buggyHandler calls http.Error but forgets to return.
-// This means execution continues past the error check, and the handler
-// writes additional response data, corrupting the response.
-//
-// BUG: After calling http.Error(), you MUST return to stop further writes.
-// Without the return, Go happily continues executing the rest of the handler.
-//
-// TODO: Add a return statement after each http.Error() call.
-
+// FIXED: Added return after each http.Error() call
 func buggyHandler(w http.ResponseWriter, r *http.Request) {
 	apiKey := r.Header.Get("X-API-Key")
 	if apiKey == "" {
 		http.Error(w, "missing API key", http.StatusUnauthorized)
-		// BUG: Missing return here! Execution falls through.
-		// TODO: Add return after this http.Error()
+		return // FIXED: Return after error
 	}
 
 	if apiKey != "secret-key-123" {
 		http.Error(w, "invalid API key", http.StatusForbidden)
-		// BUG: Missing return here too!
-		// TODO: Add return after this http.Error()
+		return // FIXED: Return after error
 	}
 
-	// This should only execute for authenticated requests
 	w.Header().Set("Content-Type", "application/json")
 	fmt.Fprintf(w, `{"data": "sensitive information", "user": "admin"}`)
 }
@@ -65,7 +50,7 @@ func buggyHandler(w http.ResponseWriter, r *http.Request) {
 func testMissingReturn() {
 	fmt.Println("--- Missing Return After http.Error ---")
 
-	// Test 1: Request with no API key should ONLY return the error
+	// Test 1: No API key
 	req := httptest.NewRequest("GET", "/api/data", nil)
 	rec := httptest.NewRecorder()
 	buggyHandler(rec, req)
@@ -73,14 +58,13 @@ func testMissingReturn() {
 	body := rec.Body.String()
 	fmt.Printf("No-key response: %s\n", strings.TrimSpace(body))
 
-	// The response should ONLY contain the error message, not the sensitive data
 	if strings.Contains(body, "sensitive information") {
 		fmt.Println("FAIL: sensitive data leaked in error response!")
 	} else {
 		fmt.Println("PASS: error response contains only the error")
 	}
 
-	// Test 2: Request with wrong API key
+	// Test 2: Wrong API key
 	req2 := httptest.NewRequest("GET", "/api/data", nil)
 	req2.Header.Set("X-API-Key", "wrong-key")
 	rec2 := httptest.NewRecorder()
@@ -95,7 +79,7 @@ func testMissingReturn() {
 		fmt.Println("PASS: wrong key only returns forbidden error")
 	}
 
-	// Test 3: Valid request should return data
+	// Test 3: Valid request
 	req3 := httptest.NewRequest("GET", "/api/data", nil)
 	req3.Header.Set("X-API-Key", "secret-key-123")
 	rec3 := httptest.NewRecorder()
@@ -111,14 +95,12 @@ func testMissingReturn() {
 
 // --- Mistake #81: Default HTTP client and server ---
 
-// ClientConfig holds HTTP client settings for inspection.
 type ClientConfig struct {
 	Timeout             time.Duration
 	IdleConnTimeout     time.Duration
 	TLSHandshakeTimeout time.Duration
 }
 
-// ServerConfig holds HTTP server settings for inspection.
 type ServerConfig struct {
 	ReadTimeout       time.Duration
 	WriteTimeout      time.Duration
@@ -128,14 +110,6 @@ type ServerConfig struct {
 
 func testHTTPClientConfig() {
 	fmt.Println("--- HTTP Client Config ---")
-
-	// BUG: The default http.Client has NO timeout. A request could hang forever
-	// if the server is slow or unresponsive. You should always configure timeouts.
-	//
-	// TODO: Create a properly configured http.Client with:
-	// - Timeout: 10 seconds (overall request timeout)
-	// - Transport with IdleConnTimeout: 90 seconds
-	// - Transport with TLSHandshakeTimeout: 5 seconds
 
 	client := createHTTPClient()
 	config := inspectClient(client)
@@ -169,10 +143,15 @@ func testHTTPClientConfig() {
 	}
 }
 
-// BUG: This returns a default client with zero timeout (hangs forever).
-// TODO: Configure the client with proper timeouts and transport settings.
+// FIXED: Configure the client with proper timeouts and transport settings
 func createHTTPClient() *http.Client {
-	return &http.Client{}
+	return &http.Client{
+		Timeout: 10 * time.Second,
+		Transport: &http.Transport{
+			IdleConnTimeout:     90 * time.Second,
+			TLSHandshakeTimeout: 5 * time.Second,
+		},
+	}
 }
 
 func inspectClient(c *http.Client) ClientConfig {
@@ -188,16 +167,6 @@ func inspectClient(c *http.Client) ClientConfig {
 
 func testHTTPServerConfig() {
 	fmt.Println("--- HTTP Server Config ---")
-
-	// BUG: http.ListenAndServe has NO timeouts configured.
-	// A slow client could hold connections open indefinitely (Slowloris attack).
-	// You should always create an http.Server with explicit timeouts.
-	//
-	// TODO: Create a properly configured http.Server with:
-	// - ReadTimeout: 5 seconds
-	// - WriteTimeout: 10 seconds
-	// - IdleTimeout: 120 seconds
-	// - ReadHeaderTimeout: 2 seconds
 
 	server := createHTTPServer()
 	config := inspectServer(server)
@@ -236,12 +205,15 @@ func testHTTPServerConfig() {
 	}
 }
 
-// BUG: This creates a server with zero timeouts (vulnerable to slow clients).
-// TODO: Configure all four timeout fields.
+// FIXED: Configure all four timeout fields
 func createHTTPServer() *http.Server {
 	return &http.Server{
-		Addr:    ":8080",
-		Handler: http.DefaultServeMux,
+		Addr:              ":8080",
+		Handler:           http.DefaultServeMux,
+		ReadTimeout:       5 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		ReadHeaderTimeout: 2 * time.Second,
 	}
 }
 

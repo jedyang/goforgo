@@ -1,50 +1,89 @@
-// GoForGo Exercise: Logrus Structured Logging
-// Learn how to use Logrus for structured logging with fields, contexts, and different log levels
+//go:build ignore
+// +build ignore
+
+// GoForGo Solution: Logrus Structured Logging
+// Complete implementation of structured logging with fields, contexts, and different log levels
 
 package main
 
 import (
+	"errors"
+
 	"github.com/sirupsen/logrus"
 )
 
 func main() {
-	// TODO: Create a new logrus logger instance
+	// Create a new logrus logger instance
+	logger := logrus.New()
 
-	// TODO: Set the log level to Info (this will log Info, Warn, Error, Fatal, Panic)
+	// Set the log level to Info
+	logger.SetLevel(logrus.InfoLevel)
 
-	// TODO: Set the log format to JSON for structured logging
+	// Set the log format to JSON for structured logging
+	logger.SetFormatter(&logrus.JSONFormatter{})
 
-	// TODO: Log a simple info message
-	// Message: "Application started"
+	// Log a simple info message
+	logger.Info("Application started")
 
-	// TODO: Log an info message with fields
-	// Message: "User logged in"
-	// Fields: userID=12345, username="john_doe", ip="192.168.1.100"
+	// Log an info message with fields
+	logger.WithFields(logrus.Fields{
+		"userID":   12345,
+		"username": "john_doe",
+		"ip":       "192.168.1.100",
+	}).Info("User logged in")
 
-	// TODO: Log a warning message with context
-	// Message: "Rate limit approached"
-	// Fields: endpoint="/api/users", requests=95, limit=100
+	// Log a warning message with context
+	logger.WithFields(logrus.Fields{
+		"endpoint": "/api/users",
+		"requests": 95,
+		"limit":    100,
+	}).Warn("Rate limit approached")
 
-	// TODO: Log an error message with error context
-	// Create a mock error and log it with additional context
-	// Message: "Database connection failed"
-	// Fields: database="users_db", host="localhost", port=5432, and the error
+	// Log an error message with error context
+	mockError := errors.New("connection timeout")
+	logger.WithFields(logrus.Fields{
+		"database": "users_db",
+		"host":     "localhost",
+		"port":     5432,
+		"error":    mockError.Error(),
+	}).Error("Database connection failed")
 
-	// TODO: Use WithFields to create a logger with persistent fields
-	// Create a logger with service="user-service" and version="1.0.0"
-	// Log multiple messages with this logger to see persistent fields
+	// Use WithFields to create a logger with persistent fields
+	serviceLogger := logger.WithFields(logrus.Fields{
+		"service": "user-service",
+		"version": "1.0.0",
+	})
 
-	// TODO: Create different log levels demonstration
-	// - Debug: "Processing request details"
-	// - Info: "Request completed successfully"
-	// - Warn: "Deprecated API endpoint used"
-	// - Error: "Validation failed"
+	// Log multiple messages with persistent fields
+	serviceLogger.Info("Service initialized")
+	serviceLogger.Info("Health check endpoint registered")
+	serviceLogger.Info("Service ready to accept requests")
 
-	// TODO: Log with nested fields (using logrus.Fields)
-	// Message: "Payment processed"
-	// Fields: 
-	//   - amount: 99.99
-	//   - currency: "USD"
-	//   - user: {id: 123, email: "user@example.com"}
-	//   - transaction: {id: "txn_abc123", status: "completed"}
+	// Create different log levels demonstration
+	logger.Debug("Processing request details") // This won't show due to Info level
+	logger.Info("Request completed successfully")
+	logger.Warn("Deprecated API endpoint used")
+	logger.Error("Validation failed")
+
+	// Log with nested fields
+	logger.WithFields(logrus.Fields{
+		"amount":   99.99,
+		"currency": "USD",
+		"user": logrus.Fields{
+			"id":    123,
+			"email": "user@example.com",
+		},
+		"transaction": logrus.Fields{
+			"id":     "txn_abc123",
+			"status": "completed",
+		},
+	}).Info("Payment processed")
+
+	// Additional demonstration: Logging with method chaining
+	logger.WithField("component", "authentication").
+		WithField("action", "login_attempt").
+		WithField("success", true).
+		Info("Authentication completed")
+
+	logger.Info("Structured logging demonstration completed")
 }

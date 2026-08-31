@@ -1,5 +1,8 @@
-// GoForGo Exercise: Kafka Producers
-// Learn how to create Kafka producers in Go for publishing messages to topics
+//go:build ignore
+// +build ignore
+
+// GoForGo Solution: Kafka Producers
+// Complete implementation of Kafka message production with various publishing patterns
 
 package main
 
@@ -12,117 +15,217 @@ import (
 	"github.com/segmentio/kafka-go"
 )
 
-// TODO: Define a KafkaProducer struct
-// Fields:
-// - writer (*kafka.Writer) - Kafka writer for publishing messages
-// - topic (string) - Target topic name
+// KafkaProducer handles message publishing to Kafka topics
 type KafkaProducer struct {
-	// Your KafkaProducer struct here
+	writer *kafka.Writer
+	topic  string
 }
 
-// TODO: Create a NewKafkaProducer function
-// Parameters: brokers []string, topic string
-// Returns: *KafkaProducer
-// Configure with proper balancer and batch settings
-func NewKafkaProducer(brokers []string, topic string) *KafkaProducer {
-	// Your NewKafkaProducer implementation here
-	return nil
-}
-
-// TODO: Create a method to send a single message
-// sendMessage: publishes a single message to the topic
-// Parameters: ctx context.Context, key, value string
-// Returns: error
-func (kp *KafkaProducer) sendMessage(ctx context.Context, key, value string) error {
-	// Your sendMessage implementation here
-	return nil
-}
-
-// TODO: Create a method to send messages in batch
-// sendBatchMessages: publishes multiple messages efficiently
-// Parameters: ctx context.Context, messages []MessagePair
-// Returns: error
+// MessagePair represents a key-value message pair
 type MessagePair struct {
 	Key   string
 	Value string
 }
 
+// NewKafkaProducer creates a new Kafka producer
+func NewKafkaProducer(brokers []string, topic string) *KafkaProducer {
+	writer := &kafka.Writer{
+		Addr:     kafka.TCP(brokers...),
+		Topic:    topic,
+		Balancer: &kafka.LeastBytes{}, // Distribute messages evenly
+		BatchTimeout: 10 * time.Millisecond,
+		BatchSize:    100,
+	}
+
+	log.Printf("Created Kafka producer for topic: %s", topic)
+	return &KafkaProducer{
+		writer: writer,
+		topic:  topic,
+	}
+}
+
+// sendMessage publishes a single message to the topic
+func (kp *KafkaProducer) sendMessage(ctx context.Context, key, value string) error {
+	message := kafka.Message{
+		Key:   []byte(key),
+		Value: []byte(value),
+		Time:  time.Now(),
+	}
+
+	err := kp.writer.WriteMessages(ctx, message)
+	if err != nil {
+		return fmt.Errorf("failed to write message: %w", err)
+	}
+
+	log.Printf("Sent message - Key: %s, Value: %s", key, value)
+	return nil
+}
+
+// sendBatchMessages publishes multiple messages efficiently
 func (kp *KafkaProducer) sendBatchMessages(ctx context.Context, messages []MessagePair) error {
-	// Your sendBatchMessages implementation here
+	kafkaMessages := make([]kafka.Message, len(messages))
+	
+	for i, msg := range messages {
+		kafkaMessages[i] = kafka.Message{
+			Key:   []byte(msg.Key),
+			Value: []byte(msg.Value),
+			Time:  time.Now(),
+		}
+	}
+
+	err := kp.writer.WriteMessages(ctx, kafkaMessages...)
+	if err != nil {
+		return fmt.Errorf("failed to write batch messages: %w", err)
+	}
+
+	log.Printf("Sent batch of %d messages", len(messages))
 	return nil
 }
 
-// TODO: Create a method to send messages with headers
-// sendMessageWithHeaders: publishes a message with custom headers
-// Parameters: ctx context.Context, key, value string, headers map[string]string
-// Returns: error
+// sendMessageWithHeaders publishes a message with custom headers
 func (kp *KafkaProducer) sendMessageWithHeaders(ctx context.Context, key, value string, headers map[string]string) error {
-	// Your sendMessageWithHeaders implementation here
+	kafkaHeaders := make([]kafka.Header, 0, len(headers))
+	for k, v := range headers {
+		kafkaHeaders = append(kafkaHeaders, kafka.Header{
+			Key:   k,
+			Value: []byte(v),
+		})
+	}
+
+	message := kafka.Message{
+		Key:     []byte(key),
+		Value:   []byte(value),
+		Headers: kafkaHeaders,
+		Time:    time.Now(),
+	}
+
+	err := kp.writer.WriteMessages(ctx, message)
+	if err != nil {
+		return fmt.Errorf("failed to write message with headers: %w", err)
+	}
+
+	log.Printf("Sent message with headers - Key: %s, Value: %s, Headers: %v", key, value, headers)
 	return nil
 }
 
-// TODO: Create a method to send messages to specific partition
-// sendMessageToPartition: publishes a message to a specific partition
-// Parameters: ctx context.Context, partition int, key, value string
-// Returns: error
+// sendMessageToPartition publishes a message to a specific partition
 func (kp *KafkaProducer) sendMessageToPartition(ctx context.Context, partition int, key, value string) error {
-	// Your sendMessageToPartition implementation here
+	message := kafka.Message{
+		Key:       []byte(key),
+		Value:     []byte(value),
+		Partition: partition,
+		Time:      time.Now(),
+	}
+
+	err := kp.writer.WriteMessages(ctx, message)
+	if err != nil {
+		return fmt.Errorf("failed to write message to partition %d: %w", partition, err)
+	}
+
+	log.Printf("Sent message to partition %d - Key: %s, Value: %s", partition, key, value)
 	return nil
 }
 
-// TODO: Create a method to send messages with timestamps
-// sendMessageWithTimestamp: publishes a message with a specific timestamp
-// Parameters: ctx context.Context, key, value string, timestamp time.Time
-// Returns: error
+// sendMessageWithTimestamp publishes a message with a specific timestamp
 func (kp *KafkaProducer) sendMessageWithTimestamp(ctx context.Context, key, value string, timestamp time.Time) error {
-	// Your sendMessageWithTimestamp implementation here
+	message := kafka.Message{
+		Key:   []byte(key),
+		Value: []byte(value),
+		Time:  timestamp,
+	}
+
+	err := kp.writer.WriteMessages(ctx, message)
+	if err != nil {
+		return fmt.Errorf("failed to write message with timestamp: %w", err)
+	}
+
+	log.Printf("Sent message with timestamp %s - Key: %s, Value: %s", timestamp.Format(time.RFC3339), key, value)
 	return nil
 }
 
-// TODO: Create a method to close the producer
-// close: closes the Kafka writer and releases resources
+// close closes the Kafka writer and releases resources
 func (kp *KafkaProducer) close() error {
-	// Your close implementation here
+	if err := kp.writer.Close(); err != nil {
+		return fmt.Errorf("failed to close writer: %w", err)
+	}
+	log.Println("Kafka producer closed successfully")
 	return nil
 }
 
-// TODO: Create a helper function to simulate real-world data
-// generateSampleData: creates sample messages for testing
-// Parameters: count int
-// Returns: []MessagePair
+// generateSampleData creates sample messages for testing
 func generateSampleData(count int) []MessagePair {
-	// Your generateSampleData implementation here
-	return nil
+	messages := make([]MessagePair, count)
+	
+	events := []string{"login", "logout", "purchase", "view_product", "add_to_cart"}
+	
+	for i := 0; i < count; i++ {
+		messages[i] = MessagePair{
+			Key:   fmt.Sprintf("user_%d", i%100),
+			Value: fmt.Sprintf(`{"event": "%s", "user_id": "user_%d", "timestamp": "%s"}`, 
+				events[i%len(events)], i%100, time.Now().Format(time.RFC3339)),
+		}
+	}
+	
+	log.Printf("Generated %d sample messages", count)
+	return messages
 }
 
 func main() {
-	// TODO: Define Kafka broker addresses
+	// Define Kafka broker addresses
 	brokers := []string{"localhost:9092"}
 	topic := "user-events"
 
-	// TODO: Create a Kafka producer
+	// Create a Kafka producer
+	producer := NewKafkaProducer(brokers, topic)
+	defer producer.close()
 
-	// TODO: Create context with timeout
+	// Create context with timeout
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
 
-	// TODO: Send a single message
-	// Key: "user123", Value: "user logged in"
+	// Send a single message
+	if err := producer.sendMessage(ctx, "user123", "user logged in"); err != nil {
+		log.Printf("Error sending single message: %v", err)
+	}
 
-	// TODO: Send a message with headers
-	// Headers: {"event-type": "login", "source": "web-app", "version": "1.0"}
+	// Send a message with headers
+	headers := map[string]string{
+		"event-type": "login",
+		"source":     "web-app",
+		"version":    "1.0",
+	}
+	if err := producer.sendMessageWithHeaders(ctx, "user456", "authenticated user login", headers); err != nil {
+		log.Printf("Error sending message with headers: %v", err)
+	}
 
-	// TODO: Generate and send batch messages
-	// Create 10 sample messages and send them in batch
+	// Generate and send batch messages
+	sampleMessages := generateSampleData(10)
+	if err := producer.sendBatchMessages(ctx, sampleMessages); err != nil {
+		log.Printf("Error sending batch messages: %v", err)
+	}
 
-	// TODO: Send a message to a specific partition (partition 0)
-	// Key: "admin-action", Value: "user created new account"
+	// Send a message to a specific partition (partition 0)
+	if err := producer.sendMessageToPartition(ctx, 0, "admin-action", "user created new account"); err != nil {
+		log.Printf("Error sending message to partition: %v", err)
+	}
 
-	// TODO: Send a message with custom timestamp
-	// Use current time minus 1 hour to simulate historical data
+	// Send a message with custom timestamp (1 hour ago)
+	historicalTime := time.Now().Add(-1 * time.Hour)
+	if err := producer.sendMessageWithTimestamp(ctx, "historical-event", "system maintenance completed", historicalTime); err != nil {
+		log.Printf("Error sending message with timestamp: %v", err)
+	}
 
-	// TODO: Demonstrate error handling
-	// Try to send to a non-existent topic and handle the error
+	// Demonstrate error handling - try to send to a topic that requires different configuration
+	log.Println("Demonstrating error handling...")
+	errorCtx, errorCancel := context.WithTimeout(context.Background(), 1*time.Second)
+	defer errorCancel()
+	
+	if err := producer.sendMessage(errorCtx, "test", "this might timeout"); err != nil {
+		log.Printf("Expected error (timeout or connection): %v", err)
+	}
 
-	// TODO: Close the producer
+	// Wait a moment for all messages to be sent
+	time.Sleep(2 * time.Second)
 
 	fmt.Println("Kafka producer operations completed!")
 }

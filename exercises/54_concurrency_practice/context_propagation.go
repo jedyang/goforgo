@@ -1,9 +1,10 @@
-// context_propagation.go
+//go:build ignore
+// +build ignore
+
+// context_propagation.go - SOLUTION
 // Learn why using a request context in background goroutines is dangerous
 //
 // Mistake #61 from "100 Go Mistakes": Propagating an inappropriate context
-// When an HTTP handler spawns a background goroutine using the request context,
-// the context gets canceled when the handler returns, killing the background work.
 
 package main
 
@@ -19,21 +20,19 @@ import (
 func simulateHTTPHandler(results chan<- string) {
 	// This context simulates the request-scoped context that net/http provides.
 	// It gets canceled when the handler returns.
-	reqCtx, reqCancel := context.WithCancel(context.Background())
+	_, reqCancel := context.WithCancel(context.Background())
 
 	var wg sync.WaitGroup
 	wg.Add(1)
 
 	go func() {
 		defer wg.Done()
-		// BUG: This background goroutine uses reqCtx directly.
-		// When the handler "returns" and calls reqCancel(), this context
-		// is canceled and the background work is aborted.
-		//
-		// TODO: Fix this by creating a detached context (context.Background()
-		// with its own timeout) instead of using reqCtx for the background work.
-		// The background task needs 200ms to complete, so give it a 500ms timeout.
-		err := doBackgroundWork(reqCtx, "audit-log-write")
+		// FIX: Create a detached context for background work.
+		// The background task should NOT be tied to the request lifecycle.
+		bgCtx, bgCancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+		defer bgCancel()
+
+		err := doBackgroundWork(bgCtx, "audit-log-write")
 		if err != nil {
 			results <- fmt.Sprintf("background work failed: %v", err)
 		} else {

@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 // websocket_chat.go
 // Learn WebSocket implementation for real-time communication
 
@@ -9,135 +12,151 @@ import (
 	"log"
 	"net/http"
 	"time"
-	
+
 	"github.com/gorilla/websocket"
 )
 
-// TODO: Chat message structure
+// Chat message structure
 type Message struct {
-	/* define message fields: Username, Content, Timestamp */
+	Username  string    `json:"Username"`
+	Content   string    `json:"Content"`
+	Timestamp time.Time `json:"Timestamp"`
 }
 
-// TODO: Chat room structure
+// Chat room structure
 type ChatRoom struct {
-	/* define room fields: clients map, broadcast channel, register channel, unregister channel */
+	clients    map[*Client]bool
+	broadcast  chan []byte
+	register   chan *Client
+	unregister chan *Client
 }
 
-// TODO: Client connection structure
+// Client connection structure
 type Client struct {
-	/* define client fields: chatroom pointer, connection pointer, send channel */
+	chatroom *ChatRoom
+	conn     *websocket.Conn
+	send     chan []byte
 }
 
 // WebSocket upgrader configuration
 var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool {
-		// TODO: Allow connections from any origin (be more restrictive in production)
-		/* return true for any origin */
+		// Allow connections from any origin (be more restrictive in production)
+		return true
 	},
 }
 
 func main() {
 	fmt.Println("=== WebSocket Chat Server ===")
-	
-	// TODO: Create chat room
-	chatRoom := /* create new chat room instance */
-	
-	// TODO: Start chat room in goroutine
-	/* start chat room run method in goroutine */
-	
+
+	// Create chat room
+	chatRoom := newChatRoom()
+
+	// Start chat room in goroutine
+	go chatRoom.run()
+
 	// Setup routes
 	http.HandleFunc("/", homeHandler)
-	http.HandleFunc("/ws", /* create websocket handler with chatRoom */
-	
+	http.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
+		handleWebSocket(chatRoom, w, r)
+	})
+
 	fmt.Println("Chat server starting on :8082")
 	fmt.Println("Open http://localhost:8082 in multiple browser tabs")
-	
+
 	log.Fatal(http.ListenAndServe(":8082", nil))
 }
 
-// TODO: Create new chat room
+// Create new chat room
 func newChatRoom() *ChatRoom {
 	return &ChatRoom{
-		/* initialize all fields */
+		clients:    make(map[*Client]bool),
+		broadcast:  make(chan []byte),
+		register:   make(chan *Client),
+		unregister: make(chan *Client),
 	}
 }
 
-// TODO: Chat room run method (handles client management)
+// Chat room run method (handles client management)
 func (cr *ChatRoom) run() {
 	for {
 		select {
-		case client := /* receive from register channel */:
-			// TODO: Register new client
-			/* add client to clients map */
-			/* log new client connection */
-			
+		case client := <-cr.register:
+			// Register new client
+			cr.clients[client] = true
+			fmt.Printf("Client connected. Total clients: %d\n", len(cr.clients))
+
 			// Send welcome message to all clients
 			welcome := Message{
 				Username:  "System",
 				Content:   "A new user joined the chat!",
 				Timestamp: time.Now(),
 			}
-			/* convert welcome to JSON and send to broadcast channel */
-			
-		case client := /* receive from unregister channel */:
-			// TODO: Unregister client
-			if /* check if client exists in clients map */ {
-				/* remove client from clients map */
-				/* close client send channel */
-				/* log client disconnection */
-				
+			welcomeData, _ := json.Marshal(welcome)
+			cr.broadcast <- welcomeData
+
+		case client := <-cr.unregister:
+			// Unregister client
+			if _, ok := cr.clients[client]; ok {
+				delete(cr.clients, client)
+				close(client.send)
+				fmt.Printf("Client disconnected. Total clients: %d\n", len(cr.clients))
+
 				// Send goodbye message
 				goodbye := Message{
-					Username:  "System", 
+					Username:  "System",
 					Content:   "A user left the chat.",
 					Timestamp: time.Now(),
 				}
-				/* convert goodbye to JSON and send to broadcast channel */
+				goodbyeData, _ := json.Marshal(goodbye)
+				cr.broadcast <- goodbyeData
 			}
-			
-		case message := /* receive from broadcast channel */:
-			// TODO: Broadcast message to all clients
-			for client := range /* iterate over clients */ {
+
+		case message := <-cr.broadcast:
+			// Broadcast message to all clients
+			for client := range cr.clients {
 				select {
-				case /* send message to client send channel */:
+				case client.send <- message:
 				default:
-					/* close client send channel */
-					/* remove client from clients map */
+					close(client.send)
+					delete(cr.clients, client)
 				}
 			}
 		}
 	}
 }
 
-// TODO: WebSocket handler
+// WebSocket handler
 func handleWebSocket(chatRoom *ChatRoom, w http.ResponseWriter, r *http.Request) {
-	// TODO: Upgrade HTTP connection to WebSocket
-	conn, err := /* upgrade connection using upgrader */
-	if /* check for error */ {
-		/* log error */
+	// Upgrade HTTP connection to WebSocket
+	conn, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		log.Printf("WebSocket upgrade error: %v", err)
 		return
 	}
-	
-	// TODO: Create new client
+
+	// Create new client
 	client := &Client{
-		/* initialize client fields */
+		chatroom: chatRoom,
+		conn:     conn,
+		send:     make(chan []byte, 256),
 	}
-	
-	// TODO: Register client
-	/* send client to chatRoom register channel */
-	
-	// TODO: Start client goroutines
-	/* start writePump in goroutine */
-	/* start readPump in goroutine */
+
+	// Register client
+	chatRoom.register <- client
+
+	// Start client goroutines
+	go client.writePump()
+	go client.readPump()
 }
 
-// TODO: Client read pump (handles incoming messages)
+// Client read pump (handles incoming messages)
 func (c *Client) readPump() {
 	defer func() {
-		/* send client to chatroom unregister channel */
-		/* close websocket connection */
+		c.chatroom.unregister <- c
+		c.conn.Close()
 	}()
-	
+
 	// Set read limits and deadlines
 	c.conn.SetReadLimit(512)
 	c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
@@ -145,57 +164,59 @@ func (c *Client) readPump() {
 		c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
 		return nil
 	})
-	
+
 	for {
-		// TODO: Read message from WebSocket
-		_, messageBytes, err := /* read message from connection */
-		if /* check for error */ {
-			/* log error if not normal closure */
+		// Read message from WebSocket
+		_, messageBytes, err := c.conn.ReadMessage()
+		if err != nil {
+			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
+				log.Printf("WebSocket read error: %v", err)
+			}
 			break
 		}
-		
-		// TODO: Parse message
+
+		// Parse message
 		var msg Message
-		if err := /* unmarshal JSON message */; err != nil {
-			/* log parse error and continue */
+		if err := json.Unmarshal(messageBytes, &msg); err != nil {
+			log.Printf("JSON parse error: %v", err)
 			continue
 		}
-		
-		// TODO: Add timestamp and broadcast
+
+		// Add timestamp and broadcast
 		msg.Timestamp = time.Now()
 		messageData, _ := json.Marshal(msg)
-		/* send messageData to chatroom broadcast channel */
+		c.chatroom.broadcast <- messageData
 	}
 }
 
-// TODO: Client write pump (handles outgoing messages)
+// Client write pump (handles outgoing messages)
 func (c *Client) writePump() {
 	ticker := time.NewTicker(54 * time.Second)
 	defer func() {
-		/* stop ticker */
-		/* close websocket connection */
+		ticker.Stop()
+		c.conn.Close()
 	}()
-	
+
 	for {
 		select {
-		case message, ok := /* receive from client send channel */:
-			/* set write deadline to 10 seconds from now */
-			
-			if /* check if channel was closed */ {
-				/* write close message to connection */
+		case message, ok := <-c.send:
+			c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+
+			if !ok {
+				c.conn.WriteMessage(websocket.CloseMessage, []byte{})
 				return
 			}
-			
-			// TODO: Write message to WebSocket
-			if err := /* write message to connection */; err != nil {
-				/* log error */
+
+			// Write message to WebSocket
+			if err := c.conn.WriteMessage(websocket.TextMessage, message); err != nil {
+				log.Printf("WebSocket write error: %v", err)
 				return
 			}
-			
-		case /* receive from ticker channel */:
-			/* set write deadline to 10 seconds from now */
-			if err := /* write ping message to connection */; err != nil {
-				/* log error */
+
+		case <-ticker.C:
+			c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+			if err := c.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+				log.Printf("WebSocket ping error: %v", err)
 				return
 			}
 		}
@@ -264,6 +285,6 @@ func homeHandler(w http.ResponseWriter, r *http.Request) {
 	</script>
 </body>
 </html>`
-	
+
 	fmt.Fprint(w, html)
 }
