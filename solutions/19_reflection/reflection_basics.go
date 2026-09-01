@@ -78,7 +78,12 @@ func main() {
 		fmt.Printf("Field %d:\n", i)
 		fmt.Printf("  Name: %s\n", field.Name)
 		fmt.Printf("  Type: %s\n", field.Type)
-		fmt.Printf("  Value: %v\n", fieldValue.Interface())
+		// ⚠️ Calling .Interface() on an unexported field panics — guard with CanInterface().
+		if fieldValue.CanInterface() {
+			fmt.Printf("  Value: %v\n", fieldValue.Interface())
+		} else {
+			fmt.Printf("  Value: <unexported>\n")
+		}
 		fmt.Printf("  Exported: %t\n", field.IsExported())
 		
 		// Get struct tags

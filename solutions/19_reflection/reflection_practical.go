@@ -225,7 +225,13 @@ func main() {
 	
 	fmt.Printf("Direct access (%d iterations): %v\n", iterations, directTime)
 	fmt.Printf("Reflection access (%d iterations): %v\n", iterations, reflectionTime)
-	fmt.Printf("Reflection is %.2fx slower\n", float64(reflectionTime)/float64(directTime))
+	// Avoid divide-by-zero when directTime is too small to measure.
+	if directTime > 0 {
+		fmt.Printf("Reflection is %.2fx slower\n", float64(reflectionTime)/float64(directTime))
+	} else {
+		fmt.Printf("Reflection is >%dx slower (direct access below resolution)\n",
+			int64(reflectionTime/time.Microsecond)+1)
+	}
 }
 
 // Implement struct to map conversion

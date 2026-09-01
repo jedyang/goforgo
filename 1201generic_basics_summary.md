@@ -1,3 +1,9 @@
+---
+theme: default
+themeName: "默认主题"
+title: "1201generic_basics_summary"
+---
+
 # 12.1 Go 泛型基础 (Generic Basics)
 
 > Go 1.18 引入了泛型（Generics），允许编写类型参数化的函数和数据结构，在保持类型安全的同时减少重复代码。

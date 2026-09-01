@@ -242,7 +242,7 @@ func testSuccessfulRegistration() {
 	}
 	
 	// Verify specific method parameters
-	to, subject, body := mockEmail.GetLastCall()
+	to, _, _ := mockEmail.GetLastCall()
 	expectedTo := "john@example.com"
 	if to != expectedTo {
 		fmt.Printf("❌ Expected email to %s, got %s\n", expectedTo, to)

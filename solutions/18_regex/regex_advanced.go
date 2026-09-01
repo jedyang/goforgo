@@ -188,26 +188,34 @@ func main() {
 	fmt.Println(redactedText)
 	
 	fmt.Println("\n=== Advanced Pattern Matching ===")
-	
-	// Find words that start with capital letter and are followed by punctuation
-	capitalWordRegex, err := regexp.Compile(`\b[A-Z][a-z]*\b(?=[.,:;!?])`)
+
+	// ⚠️ RE2 does not support lookaheads: `\b[A-Z][a-z]*\b(?=[.,:;!?])`
+	// fails with "invalid or unsupported Perl syntax: `(?=`".
+	// Alternative: capture the word, keep the punctuation outside the group.
+	capitalWordRegex, err := regexp.Compile(`\b([A-Z][a-z]*)[.,:;!?]`)
 	if err != nil {
 		fmt.Printf("Capital word regex compile error: %v\n", err)
 		return
 	}
-	
-	capitalWords := capitalWordRegex.FindAllString(sampleText, -1)
-	fmt.Printf("Capitalized words before punctuation: %v\n", capitalWords)
-	
-	// Find repeated words
-	repeatedWordRegex, err := regexp.Compile(`\b(\w+)\s+\1\b`)
-	if err != nil {
-		fmt.Printf("Repeated word regex compile error: %v\n", err)
-		return
+
+	capitalWordMatches := capitalWordRegex.FindAllStringSubmatch(sampleText, -1)
+	capitalWords := make([]string, 0, len(capitalWordMatches))
+	for _, m := range capitalWordMatches {
+		capitalWords = append(capitalWords, m[1]) // group 1 = word without punctuation
 	}
-	
+	fmt.Printf("Capitalized words before punctuation: %v\n", capitalWords)
+
+	// ⚠️ RE2 does not support backreferences: `\b(\w+)\s+\1\b` fails to
+	// compile. Alternative: tokenize words and compare neighbours.
 	testText := "This is is a test test with with repeated repeated words words."
-	repeatedWords := repeatedWordRegex.FindAllString(testText, -1)
+	wordRegex := regexp.MustCompile(`\w+`)
+	words := wordRegex.FindAllString(testText, -1)
+	repeatedWords := make([]string, 0)
+	for i := 1; i < len(words); i++ {
+		if words[i] == words[i-1] {
+			repeatedWords = append(repeatedWords, words[i])
+		}
+	}
 	fmt.Printf("Repeated words in test text: %v\n", repeatedWords)
 	
 	// Extract hashtags and mentions (like Twitter)
